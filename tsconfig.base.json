@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "paths": {
+      "@hc/shared": ["./packages/shared/src/index.ts"],
+      "@hc/core": ["./packages/core/src/index.ts"],
+      "@hc/simulator": ["./packages/simulator/src/index.ts"],
+      "@hc/forecast": ["./packages/forecast/src/index.ts"],
+      "@hc/ha-bridge": ["./packages/ha-bridge/src/index.ts"]
+    }
+  }
+}

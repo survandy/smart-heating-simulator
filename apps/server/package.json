@@ -1,0 +1,25 @@
+{
+  "name": "@hc/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hc/core": "workspace:*",
+    "@hc/forecast": "workspace:*",
+    "@hc/ha-bridge": "workspace:*",
+    "@hc/shared": "workspace:*",
+    "@hc/simulator": "workspace:*",
+    "express": "^4.19.0",
+    "ws": "^8.17.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.0",
+    "@types/ws": "^8.5.0",
+    "tsx": "^4.0.0"
+  }
+}
