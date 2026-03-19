@@ -1,0 +1,74 @@
+living_room:
+  name: Living Room
+  zoneId: zone_day
+  floorAreaM2: 28
+  volumeM3: 70
+  thermalMassKJperC: 4200
+  uaCoefficient: 42        # W/°C (derived: 1.5 W/m²K × 28m²)
+  infiltrationACH: 0.4
+  windowAreaM2: 6.0
+  gValue: 0.6
+  targetTempC: 21
+  minTempC: 16
+  occupancy:
+    - daysOfWeek: [1, 2, 3, 4, 5]   # Mon–Fri
+      start: "17:00"
+      end: "23:00"
+    - daysOfWeek: [0, 6]             # Sat–Sun
+      start: "09:00"
+      end: "23:00"
+
+bathroom:
+  name: Bathroom
+  zoneId: zone_wet
+  floorAreaM2: 6
+  volumeM3: 15
+  thermalMassKJperC: 800
+  uaCoefficient: 12
+  infiltrationACH: 0.8
+  windowAreaM2: 0.5
+  gValue: 0.5
+  targetTempC: 22
+  minTempC: 18
+  occupancy:
+    - daysOfWeek: [0, 1, 2, 3, 4, 5, 6]
+      start: "07:00"
+      end: "08:00"
+    - daysOfWeek: [0, 1, 2, 3, 4, 5, 6]
+      start: "21:00"
+      end: "22:00"
+
+bedroom:
+  name: Bedroom
+  zoneId: zone_night
+  floorAreaM2: 16
+  volumeM3: 40
+  thermalMassKJperC: 2800
+  uaCoefficient: 28
+  infiltrationACH: 0.3
+  windowAreaM2: 2.0
+  gValue: 0.6
+  targetTempC: 18
+  minTempC: 14
+  occupancy:
+    - daysOfWeek: [0, 1, 2, 3, 4, 5, 6]
+      start: "22:00"
+      end: "07:00"
+      isOvernight: true
+
+office:
+  name: Office
+  zoneId: zone_day
+  floorAreaM2: 12
+  volumeM3: 30
+  thermalMassKJperC: 1600
+  uaCoefficient: 22
+  infiltrationACH: 0.3
+  windowAreaM2: 3.0
+  gValue: 0.65
+  targetTempC: 20
+  minTempC: 15
+  occupancy:
+    - daysOfWeek: [1, 2, 3, 4, 5]
+      start: "09:00"
+      end: "17:00"
