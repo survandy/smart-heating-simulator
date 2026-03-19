@@ -7,9 +7,11 @@
   "types": "./src/index.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@hc/core": "workspace:*"
+    "@hc/core": "workspace:*",
+    "@hc/forecast": "workspace:*"
   }
 }
