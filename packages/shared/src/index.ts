@@ -45,6 +45,10 @@ export type HeatPumpState = {
   cycleCount: number;
   lastStartedAt: Date | null;
   lastStoppedAt: Date | null;
+  flowTempC?: number;
+  sourceTempC?: number;
+  lastDhwCycleEndAt?: Date | null;
+  backupHeaterActive?: boolean;
 };
 
 export type WeatherPoint = {
@@ -81,6 +85,56 @@ export type DecisionFrame = {
   energySavingEstimateKWh: number;
 };
 
+export type CopTableEntry = {
+  source: number;
+  points: { flow: number; cop: number; outputKW: number }[];
+};
+
+export type WeatherCompPoint = {
+  outdoor: number;
+  flow: number;
+};
+
+export type HeatPumpConfig = {
+  device: {
+    manufacturer: string;
+    model: string;
+    series: number;
+    type: string;
+    variant: string;
+    refrigerant: string;
+    inverter: boolean;
+  };
+  capacity: {
+    nominalHeatingKW: number;
+    minHeatingKW: number;
+    maxHeatingKW: number;
+    electricBackupKW: number;
+  };
+  copTable: CopTableEntry[];
+  operatingLimits: {
+    minSourceTempC: number;
+    maxSourceTempC: number;
+    minFlowTempC: number;
+    maxFlowTempC: number;
+    minRuntimeMinutes: number;
+    minOffTimeMinutes: number;
+  };
+  groundLoop: {
+    type: string;
+    estimatedSourceTempC: Record<string, number>;
+  };
+  heatingSystem: {
+    type: string;
+    designFlowTempC: number;
+    designReturnTempC: number;
+    weatherCompensation: {
+      enabled: boolean;
+      curve: WeatherCompPoint[];
+    };
+  };
+};
+
 export type SimulationSnapshot = {
   simTime: Date;
   rooms: Room[];
@@ -89,3 +143,10 @@ export type SimulationSnapshot = {
   solarIrradianceWm2: number;
   lastDecision: DecisionFrame | null;
 };
+
+export interface DhwCycleEstimate {
+  estimatedStartTime: Date;
+  estimatedEndTime: Date;
+  durationMinutes: number;
+  overlapsWindow: boolean;
+}
