@@ -1,0 +1,21 @@
+engine:
+  safetyMarginMinutes: 15
+  minRuntimeMinutes: 10
+  minOffTimeMinutes: 5
+  comfortBandC: 0.5
+  forecastHorizonH: 6
+  evaluationIntervalMinutes: 5
+  dhwCycleDurationMinutes: 45
+  dhwLookaheadHours: 3
+  dhwIntervalHours: 5
+
+heatPump:
+  nominalOutputKW: 4.5
+
+simulation:
+  # 1 real-second = 1 sim-minute (60× speed)
+  clockSpeedMultiplier: 60
+  forecastRefreshMinutes: 30
+  # Tallinn coordinates — used for SimulatedProvider seasonal model
+  latitude: 59.437
+  longitude: 24.754
