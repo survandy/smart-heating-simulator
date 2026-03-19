@@ -2,13 +2,19 @@
   "name": "smart-heating-simulator",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "pnpm@10.32.1",
   "engines": {
     "node": ">=22.0.0",
     "pnpm": ">=9.0.0"
   },
   "scripts": {
     "build": "turbo run build",
+    "build:watch": "turbo run build --watch",
     "test": "turbo run test",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "typecheck": "turbo run build --cache=local:r,remote:r",
+    "clean": "turbo run clean && rm -rf node_modules",
     "dev": "turbo run dev --parallel"
   },
   "devDependencies": {
