@@ -9,9 +9,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "declaration": true,
-    "declarationMap": true,
     "sourceMap": true,
-    "composite": true,
     "paths": {
       "@hc/shared": ["./packages/shared/src/index.ts"],
       "@hc/core": ["./packages/core/src/index.ts"],
