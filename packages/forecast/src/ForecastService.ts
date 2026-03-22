@@ -6,6 +6,7 @@ import { SimulatedProvider } from './providers/SimulatedProvider.js';
 export type ForecastServiceConfig = {
   latitude: number;
   longitude: number;
+  locationName?: string;
   cacheTtlMinutes: number;
   fallbackToSimulated: boolean;
 };
@@ -18,12 +19,19 @@ type Cache = {
 export class ForecastService {
   private cache: Cache | null = null;
   private readonly provider: IWeatherProvider;
+  private readonly openMeteo: OpenMeteoProvider;
 
   constructor(private readonly config: ForecastServiceConfig) {
-    this.provider = new OpenMeteoProvider({
+    this.openMeteo = new OpenMeteoProvider({
       latitude: config.latitude,
       longitude: config.longitude,
     });
+    this.provider = this.openMeteo;
+  }
+
+  /** Historical hourly archive (Open-Meteo); dates YYYY-MM-DD in Europe/Tallinn. */
+  async getHistoricalForecast(startDate: string, endDate: string): Promise<WeatherPoint[]> {
+    return this.openMeteo.getHistoricalForecast(startDate, endDate);
   }
 
   private isCacheValid(): boolean {
@@ -32,18 +40,18 @@ export class ForecastService {
     return ageMs <= this.config.cacheTtlMinutes * 60_000;
   }
 
-  async getForecast(horizonHours = 24): Promise<WeatherPoint[]> {
+  async getForecast(horizonHours = 168): Promise<WeatherPoint[]> {
     if (this.isCacheValid()) {
-      return this.cache!.points.slice(0, horizonHours);
+      return this.cache!.points.slice(0, Math.min(horizonHours, this.cache!.points.length));
     }
 
     try {
-      const points = await this.provider.getForecast(48);
+      const points = await this.provider.getForecast(168);
       this.cache = { points, fetchedAt: new Date() };
       console.log(
         `[ForecastService] Fetched ${points.length} points from ${this.provider.name}`,
       );
-      return points.slice(0, horizonHours);
+      return points.slice(0, Math.min(horizonHours, points.length));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn(`[ForecastService] ${this.provider.name} failed: ${message}`);
@@ -59,12 +67,15 @@ export class ForecastService {
   }
 
   async getCurrent(): Promise<WeatherPoint> {
-    const points = await this.getForecast(1);
-    return points[0];
+    return this.provider.getCurrent();
   }
 
   getProviderName(): string {
     return this.provider.name;
+  }
+
+  getLocationName(): string | undefined {
+    return this.config.locationName;
   }
 
   invalidateCache(): void {

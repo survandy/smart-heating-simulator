@@ -9,17 +9,26 @@ import { WebSocketServer, WebSocket } from 'ws';
 import yaml from 'js-yaml';
 
 import type { Room, RoomId, HeatPumpState, OccupancySlot } from '@hc/shared';
-import { DecisionEngine, ThermalModel } from '@hc/core';
-import type { EngineConfig } from '@hc/core';
+import type { CopTableEntry, WeatherCompPoint } from '@hc/shared';
+import {
+  DecisionEngine,
+  ThermalModel,
+  HeatPumpModel,
+  NaiveController,
+  ComparisonEngine,
+  ForecastAwareController,
+} from '@hc/core';
+import type { EngineConfig, HeatPumpConfig } from '@hc/core';
 import { SimulationOrchestrator } from '@hc/simulator';
 import type { OrchestratorConfig } from '@hc/simulator';
 import { ForecastService } from '@hc/forecast';
-import { initOrchestrator, overrideState, pushDecision, decisionLog } from './state.js';
+import { initOrchestrator, overrideState, pushDecision, decisionLog, initComparison, initBroadcast } from './state.js';
 
 import { zonesRouter } from './routes/zones.js';
 import { forecastRouter } from './routes/forecast.js';
 import { heatpumpRouter } from './routes/heatpump.js';
 import { decisionsRouter } from './routes/decisions.js';
+import { comparisonRouter, triggerComparison } from './routes/comparison.js';
 
 // ── Path helpers ────────────────────────────────────────────────────────────
 
@@ -39,6 +48,7 @@ type RoomsYaml = Record<
   string,
   {
     name: string;
+    initialTempC: number;
     zoneId: string;
     floorAreaM2: number;
     volumeM3: number;
@@ -61,6 +71,7 @@ type HeatingYaml = {
     forecastRefreshMinutes: number;
     latitude: number;
     longitude: number;
+    locationLabel?: string;
   };
 };
 
@@ -101,7 +112,7 @@ function loadRooms(): Room[] {
       infiltrationACH: r.infiltrationACH,
       windowAreaM2: r.windowAreaM2,
       gValue: r.gValue,
-      currentTempC: r.targetTempC,
+      currentTempC: r.initialTempC,
       targetTempC: r.targetTempC,
       minTempC: r.minTempC,
       occupancySchedule,
@@ -109,11 +120,50 @@ function loadRooms(): Room[] {
   });
 }
 
-const heatingCfg = yaml.load(
+// Raw YAML shape — differs from HeatPumpModel's flat HeatPumpConfig
+type RawHeatPumpYaml = {
+  copTable: CopTableEntry[];
+  capacity: { nominalHeatingKW: number; electricBackupKW: number };
+  operatingLimits: { minRuntimeMinutes: number; minOffTimeMinutes: number; minEconomicCOP?: number };
+  groundLoop: { estimatedSourceTempC: Record<string, number> };
+  heatingSystem: { weatherCompensation: { curve: WeatherCompPoint[] } };
+};
+
+function parseHeatPumpConfig(raw: RawHeatPumpYaml): HeatPumpConfig {
+  return {
+    copTable: raw.copTable,
+    weatherCompensation: raw.heatingSystem.weatherCompensation.curve,
+    groundLoop: { estimatedSourceTempC: raw.groundLoop.estimatedSourceTempC },
+    capacity: {
+      nominalHeatingKW: raw.capacity.nominalHeatingKW,
+      // Fixed-output scroll compressor: min = max = nominal
+      minHeatingKW: raw.capacity.nominalHeatingKW,
+      maxHeatingKW: raw.capacity.nominalHeatingKW,
+    },
+    operatingLimits: {
+      minRuntimeMinutes: raw.operatingLimits.minRuntimeMinutes,
+      minOffTimeMinutes: raw.operatingLimits.minOffTimeMinutes,
+      minEconomicCOP: raw.operatingLimits.minEconomicCOP,
+    },
+  };
+}
+
+const heatingConfig = yaml.load(
   fs.readFileSync(path.join(CONFIG_DIR, 'heating.yaml'), 'utf8'),
 ) as HeatingYaml;
 
-const { engine: engineConfig, heatPump: heatPumpCfg, simulation: simCfg } = heatingCfg;
+const heatPumpConfig = parseHeatPumpConfig(
+  yaml.load(
+    fs.readFileSync(path.join(CONFIG_DIR, 'heat-pump.yaml'), 'utf8'),
+  ) as RawHeatPumpYaml,
+);
+
+const { engine, heatPump: heatPumpCfg, simulation: simCfg } = heatingConfig;
+
+const engineConfig: EngineConfig = {
+  ...engine,
+  minUsefulRuntimeMinutes: heatingConfig.engine.minUsefulRuntimeMinutes ?? 60,
+};
 
 // ── Simulation constants ────────────────────────────────────────────────────
 
@@ -144,12 +194,14 @@ const initialPumpState: HeatPumpState = {
 const forecastService = new ForecastService({
   latitude: simCfg.latitude,
   longitude: simCfg.longitude,
+  locationName: simCfg.locationLabel ?? 'Tallinn, Estonia',
   cacheTtlMinutes: simCfg.forecastRefreshMinutes,
   fallbackToSimulated: true,
 });
 
 const orchestratorConfig: OrchestratorConfig = {
   engineConfig,
+  heatPumpConfig,
   pumpOutputKW: heatPumpCfg.nominalOutputKW,
   tickIntervalMs: TICK_INTERVAL_MS,
   forecastRefreshMinutes: simCfg.forecastRefreshMinutes,
@@ -164,10 +216,28 @@ const orchestrator = new SimulationOrchestrator(
 
 // Server-level decision engine — evaluates independently for the control loop
 const thermalModel = new ThermalModel();
-const decisionEngine = new DecisionEngine(thermalModel, engineConfig);
+const heatPumpModel = new HeatPumpModel(heatPumpConfig);
+const decisionEngine = new DecisionEngine(thermalModel, engineConfig, heatPumpModel);
 
-// Expose orchestrator to route handlers via shared state module
+// ComparisonEngine — runs parallel naive vs smart simulations
+const comparisonHeatPump = new HeatPumpModel(heatPumpConfig);
+const naiveController = new NaiveController();
+const comparisonForecastAware = new ForecastAwareController(comparisonHeatPump, thermalModel, {
+  comfortBandC: engineConfig.comfortBandC,
+  minRuntimeMinutes: engineConfig.minRuntimeMinutes,
+  minOffTimeMinutes: engineConfig.minOffTimeMinutes,
+});
+const comparisonEngine = new ComparisonEngine(
+  thermalModel,
+  comparisonHeatPump,
+  naiveController,
+  comparisonForecastAware,
+  { locationLabel: simCfg.locationLabel ?? forecastService.getLocationName() ?? 'Tallinn, Estonia' },
+);
+
+// Expose singletons to route handlers via shared state module
 initOrchestrator(orchestrator);
+initComparison(comparisonEngine, forecastService);
 
 // ── Control loop ─────────────────────────────────────────────────────────────
 
@@ -215,6 +285,7 @@ app.use('/api/zones', zonesRouter);
 app.use('/api/forecast', forecastRouter);
 app.use('/api/heatpump', heatpumpRouter);
 app.use('/api/decisions', decisionsRouter);
+app.use('/api/comparison', comparisonRouter);
 
 // Global error handler — must be registered last, after all routes.
 // In Express 5, async route errors propagate here automatically (no try/catch needed in handlers).
@@ -257,6 +328,9 @@ function broadcast(message: unknown): void {
   }
 }
 
+// Expose broadcast to state module so comparison reports can be pushed over WS
+initBroadcast(broadcast);
+
 let broadcastTick = 0;
 
 setInterval(() => {
@@ -277,3 +351,20 @@ orchestrator.start();
 console.log(
   `[server] Simulation started — clockSpeed×${simCfg.clockSpeedMultiplier}, tick every ${TICK_INTERVAL_MS}ms`,
 );
+
+// ── Comparison auto-run ───────────────────────────────────────────────────────
+
+const COMPARISON_INTERVAL_MS = 30 * 60_000; // every 30 minutes
+
+// Initial run after a short delay to let the orchestrator produce its first snapshot
+setTimeout(() => {
+  void triggerComparison(24).catch((err: unknown) => {
+    console.error('[comparison] Initial run failed:', err);
+  });
+}, 15_000);
+
+setInterval(() => {
+  void triggerComparison(24).catch((err: unknown) => {
+    console.error('[comparison] Scheduled run failed:', err);
+  });
+}, COMPARISON_INTERVAL_MS);

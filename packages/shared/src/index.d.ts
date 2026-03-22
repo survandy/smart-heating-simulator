@@ -53,8 +53,19 @@ export type WeatherPoint = {
     precipitationMm: number;
     solarIrradianceWm2: number;
 };
-export type DecisionAction = 'START' | 'STOP' | 'HOLD';
 export type DecisionReason = 'PREHEAT_REQUIRED' | 'PRECOOL_STOP' | 'SOLAR_GAIN_SUFFICIENT' | 'WARMUP_FORECAST' | 'ALL_COMFORTABLE' | 'COMPRESSOR_PROTECTION' | 'MIN_RUNTIME_NOT_MET' | 'MANUAL_OVERRIDE' | 'OCCUPANCY_IMMINENT' | 'NO_OCCUPANCY_SOON';
+export interface HeatingCommand {
+    action: 'START' | 'STOP' | 'HOLD';
+    flowTempC: number;
+    roomTargets: Partial<Record<RoomId, number>>;
+    reason: DecisionReason;
+    explanation: string;
+    strategy: 'WARMING' | 'STABLE_COLD' | 'PRE_HEAT' | 'SOLAR_COAST' | 'NIGHT_SETBACK';
+    forecastHorizonH: number;
+    estimatedCOP: number;
+    estimatedSavingVsNaive: number;
+}
+export type DecisionAction = HeatingCommand['action'];
 export type DecisionFrame = {
     timestamp: Date;
     action: DecisionAction;

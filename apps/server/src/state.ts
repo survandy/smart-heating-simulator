@@ -1,5 +1,7 @@
 import type { DecisionFrame, HeatPumpState } from '@hc/shared';
+import type { ComparisonEngine } from '@hc/core';
 import type { SimulationOrchestrator } from '@hc/simulator';
+import type { ForecastService } from '@hc/forecast';
 
 // ── Shared server state ─────────────────────────────────────────────────────
 // Initialised once by index.ts before any request is served.
@@ -65,4 +67,36 @@ export function clearOverride(): void {
   }
   overrideState.active = false;
   overrideState.expiresAt = null;
+}
+
+// ── Comparison / broadcast singletons ────────────────────────────────────────
+
+let _comparisonEngine: ComparisonEngine | null = null;
+let _forecastServiceForComparison: ForecastService | null = null;
+let _broadcastFn: ((msg: unknown) => void) | null = null;
+
+export function initComparison(
+  engine: ComparisonEngine,
+  forecastSvc: ForecastService,
+): void {
+  _comparisonEngine = engine;
+  _forecastServiceForComparison = forecastSvc;
+}
+
+export function getComparisonEngine(): ComparisonEngine {
+  if (!_comparisonEngine) throw new Error('ComparisonEngine not initialised');
+  return _comparisonEngine;
+}
+
+export function getForecastService(): ForecastService {
+  if (!_forecastServiceForComparison) throw new Error('ForecastService not initialised');
+  return _forecastServiceForComparison;
+}
+
+export function initBroadcast(fn: (msg: unknown) => void): void {
+  _broadcastFn = fn;
+}
+
+export function getBroadcast(): ((msg: unknown) => void) | null {
+  return _broadcastFn;
 }

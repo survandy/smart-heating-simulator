@@ -52,15 +52,14 @@ export type HeatPumpState = {
 };
 
 export type WeatherPoint = {
-  timestamp: Date;
+  /** ISO string from Open-Meteo (no timezone suffix) or a Date from SimulatedProvider. */
+  timestamp: Date | string;
   outdoorTempC: number;
   windSpeedKph: number;
   cloudCoverPercent: number;
   precipitationMm: number;
   solarIrradianceWm2: number;
 };
-
-export type DecisionAction = 'START' | 'STOP' | 'HOLD';
 
 export type DecisionReason =
   | 'PREHEAT_REQUIRED'
@@ -73,6 +72,26 @@ export type DecisionReason =
   | 'MANUAL_OVERRIDE'
   | 'OCCUPANCY_IMMINENT'
   | 'NO_OCCUPANCY_SOON';
+
+/** Primary output of the smart heating controller (flow + room targets + economics). */
+export interface HeatingCommand {
+  action: 'START' | 'STOP' | 'HOLD';
+  /** Target flow temperature (°C). */
+  flowTempC: number;
+  /** Per-room target overrides (°C). */
+  roomTargets: Partial<Record<RoomId, number>>;
+  reason: DecisionReason;
+  explanation: string;
+  strategy: 'WARMING' | 'STABLE_COLD' | 'PRE_HEAT' | 'SOLAR_COAST' | 'NIGHT_SETBACK';
+  forecastHorizonH: number;
+  /** Expected COP at `flowTempC`. */
+  estimatedCOP: number;
+  /** vs fixed-flow naive baseline (e.g. kWh delta or normalized saving). */
+  estimatedSavingVsNaive: number;
+}
+
+/** Same union as `HeatingCommand['action']`; kept for `DecisionFrame` and simple controllers. */
+export type DecisionAction = HeatingCommand['action'];
 
 export type DecisionFrame = {
   timestamp: Date;
