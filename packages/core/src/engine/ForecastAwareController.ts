@@ -2,6 +2,17 @@ import type { HeatPumpState, HeatingCommand, Room, RoomId, WeatherPoint } from '
 import { HeatPumpModel } from './HeatPumpModel.js';
 import { ThermalModel } from './ThermalModel.js';
 
+/** YAML `nightSetback` — flow/setback targets only; thermostat hysteresis uses raw room targets. */
+export type NightSetbackConfig = {
+  enabled: boolean;
+  startHour: number;
+  endHour: number;
+  offsetC: number;
+  warmupMinutes: number;
+  applyToRooms?: RoomId[];
+  excludeRooms?: RoomId[];
+};
+
 /** Subset of engine / thermostat settings — mirrors NaiveController timing for START/STOP. */
 export type HeatingConfig = {
   comfortBandC: number;
@@ -9,6 +20,7 @@ export type HeatingConfig = {
   minRuntimeMinutes?: number;
   /** Min off-time (min); default 5 — same as NaiveController. */
   minOffTimeMinutes?: number;
+  nightSetback?: NightSetbackConfig;
 };
 
 const UNDERFLOOR_UA_PER_M2 = 5.0; // W/m²K typical underfloor
@@ -73,23 +85,51 @@ export class ForecastAwareController {
     return 'STABLE_COLD';
   }
 
+  /**
+   * Lowered flow targets during night setback; `{}` during warmup window before `endHour` or when disabled.
+   * Warmup: last `warmupMinutes` before `endHour`:00 (e.g. end 6, 90 min → 04:30–06:00).
+   */
   private calcNightSetback(rooms: Room[], now: Date): Partial<Record<RoomId, number>> {
-    const hour = now.getHours();
-    const isNight = hour >= 23 || hour < 6;
-    if (!isNight) return {};
-    return Object.fromEntries(rooms.map((r) => [r.id, r.targetTempC - 2.0])) as Partial<
-      Record<RoomId, number>
-    >;
+    const cfg = this.config.nightSetback;
+    if (cfg === undefined || !cfg.enabled) return {};
+
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const endMin = cfg.endHour * 60;
+    let warmupStartMin = endMin - cfg.warmupMinutes;
+    while (warmupStartMin < 0) warmupStartMin += 24 * 60;
+
+    const inWarmup =
+      warmupStartMin < endMin
+        ? nowMin >= warmupStartMin && nowMin < endMin
+        : nowMin >= warmupStartMin || nowMin < endMin;
+
+    const startMin = cfg.startHour * 60;
+    // Evening: from startHour; morning-after-midnight: before warmup but still before endHour (not daytime).
+    const inSetback =
+      !inWarmup &&
+      (nowMin >= startMin || (nowMin < warmupStartMin && nowMin < endMin));
+
+    if (!inSetback) return {};
+
+    const applyList = cfg.applyToRooms;
+    const useAllowList = applyList !== undefined && applyList.length > 0;
+
+    const result: Partial<Record<RoomId, number>> = {};
+    for (const room of rooms) {
+      if (cfg.excludeRooms?.includes(room.id)) continue;
+      if (useAllowList && !applyList.includes(room.id)) continue;
+      result[room.id] = room.targetTempC - cfg.offsetC;
+    }
+    return result;
   }
 
   private resolveCommandStrategy(
     forecastStrategy: ForecastStrategy,
-    now: Date,
+    _now: Date,
     nightSetback: Partial<Record<RoomId, number>>,
   ): HeatingCommand['strategy'] {
-    const hour = now.getHours();
-    const isNight = hour >= 23 || hour < 6;
-    if (isNight && Object.keys(nightSetback).length > 0) return 'NIGHT_SETBACK';
+    void _now;
+    if (Object.keys(nightSetback).length > 0) return 'NIGHT_SETBACK';
     return forecastStrategy;
   }
 

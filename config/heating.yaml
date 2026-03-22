@@ -16,6 +16,19 @@ engine:
 heatPump:
   nominalOutputKW: 4.5
 
+nightSetback:
+  enabled: false          # feature flag, OFF by default
+  startHour: 23           # 23:00 — начало setback
+  endHour: 6              # 06:00 — конец setback
+  offsetC: 2.0            # снижение target на 2°C
+  warmupMinutes: 90       # за сколько минут до endHour начать прогрев
+  applyToRooms:           # только эти комнаты
+    - living_room
+    - bedroom
+    - office
+  excludeRooms:           # ванная всегда на полном target
+    - bathroom
+
 simulation:
   # 1 real-second = 1 sim-minute (60× speed)
   clockSpeedMultiplier: 60

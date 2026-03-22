@@ -12,6 +12,12 @@ const DEFAULT_CONFIG: NaiveControllerConfig = {
   minOffTimeMinutes: 5,
 };
 
+/**
+ * Baseline “Salus” thermostat: **fixed room setpoint 24/7** from each room’s `targetTempC`.
+ * Does **not** apply night setback — unlike {@link ForecastAwareController}, which lowers
+ * effective targets during configured night hours. That keeps A/B comparison fair: naive
+ * always chases full comfort; smart may save energy via setback + forecast-aware flow.
+ */
 export class NaiveController {
   private readonly config: NaiveControllerConfig;
 

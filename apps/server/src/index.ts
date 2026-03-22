@@ -18,7 +18,7 @@ import {
   ComparisonEngine,
   ForecastAwareController,
 } from '@hc/core';
-import type { EngineConfig, HeatPumpConfig } from '@hc/core';
+import type { EngineConfig, HeatPumpConfig, NightSetbackConfig } from '@hc/core';
 import { SimulationOrchestrator } from '@hc/simulator';
 import type { OrchestratorConfig } from '@hc/simulator';
 import { ForecastService } from '@hc/forecast';
@@ -63,9 +63,20 @@ type RoomsYaml = Record<
   }
 >;
 
+type NightSetbackYaml = {
+  enabled: boolean;
+  startHour: number;
+  endHour: number;
+  offsetC: number;
+  warmupMinutes: number;
+  applyToRooms: RoomId[];
+  excludeRooms: RoomId[];
+};
+
 type HeatingYaml = {
   engine: EngineConfig;
   heatPump: { nominalOutputKW: number };
+  nightSetback: NightSetbackYaml;
   simulation: {
     clockSpeedMultiplier: number;
     forecastRefreshMinutes: number;
@@ -160,6 +171,18 @@ const heatPumpConfig = parseHeatPumpConfig(
 
 const { engine, heatPump: heatPumpCfg, simulation: simCfg } = heatingConfig;
 
+const nightSetbackConfig: NightSetbackConfig = {
+  ...heatingConfig.nightSetback,
+  applyToRooms:
+    heatingConfig.nightSetback.applyToRooms.length > 0
+      ? heatingConfig.nightSetback.applyToRooms
+      : undefined,
+  excludeRooms:
+    heatingConfig.nightSetback.excludeRooms.length > 0
+      ? heatingConfig.nightSetback.excludeRooms
+      : undefined,
+};
+
 const engineConfig: EngineConfig = {
   ...engine,
   minUsefulRuntimeMinutes: heatingConfig.engine.minUsefulRuntimeMinutes ?? 60,
@@ -226,6 +249,7 @@ const comparisonForecastAware = new ForecastAwareController(comparisonHeatPump, 
   comfortBandC: engineConfig.comfortBandC,
   minRuntimeMinutes: engineConfig.minRuntimeMinutes,
   minOffTimeMinutes: engineConfig.minOffTimeMinutes,
+  nightSetback: nightSetbackConfig,
 });
 const comparisonEngine = new ComparisonEngine(
   thermalModel,
