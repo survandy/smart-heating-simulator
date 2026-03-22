@@ -1,9 +1,13 @@
 engine:
-  safetyMarginMinutes: 15
+  safetyMarginMinutes: 7
   minRuntimeMinutes: 10
+  # Smart engine only: minimum runtime before early STOP is considered.
+  # Underfloor screed: ~90 min minimum per cycle to store heat and avoid short cycling.
+  minUsefulRuntimeMinutes: 90
   minOffTimeMinutes: 5
-  comfortBandC: 0.5
+  comfortBandC: 1.0
   forecastHorizonH: 6
+  passiveSimHorizonH: 2
   evaluationIntervalMinutes: 5
   dhwCycleDurationMinutes: 45
   dhwLookaheadHours: 3

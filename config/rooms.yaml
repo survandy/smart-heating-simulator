@@ -1,10 +1,11 @@
 living_room:
   name: Living Room
+  initialTempC: 21.0
   zoneId: zone_day
   floorAreaM2: 28
   volumeM3: 70
   thermalMassKJperC: 4200
-  uaCoefficient: 42        # W/°C (derived: 1.5 W/m²K × 28m²)
+  uaCoefficient: 14        # W/°C (walls 5.25 + windows 6.0 + ceiling 2.8, U≈0.15 W/m²K)
   infiltrationACH: 0.4
   windowAreaM2: 6.0
   gValue: 0.6
@@ -20,11 +21,12 @@ living_room:
 
 bathroom:
   name: Bathroom
+  initialTempC: 22.0
   zoneId: zone_wet
   floorAreaM2: 6
   volumeM3: 15
   thermalMassKJperC: 800
-  uaCoefficient: 12
+  uaCoefficient: 4         # W/°C (walls 2.4 + windows 0.5 + ceiling 0.6, U≈0.15 W/m²K)
   infiltrationACH: 0.8
   windowAreaM2: 0.5
   gValue: 0.5
@@ -40,11 +42,12 @@ bathroom:
 
 bedroom:
   name: Bedroom
+  initialTempC: 19.0
   zoneId: zone_night
   floorAreaM2: 16
   volumeM3: 40
   thermalMassKJperC: 2800
-  uaCoefficient: 28
+  uaCoefficient: 8         # W/°C (walls 4.2 + windows 2.0 + ceiling 1.6, U≈0.15 W/m²K)
   infiltrationACH: 0.3
   windowAreaM2: 2.0
   gValue: 0.6
@@ -58,11 +61,12 @@ bedroom:
 
 office:
   name: Office
+  initialTempC: 20.0
   zoneId: zone_day
   floorAreaM2: 12
   volumeM3: 30
   thermalMassKJperC: 1600
-  uaCoefficient: 22
+  uaCoefficient: 8         # W/°C (walls 3.6 + windows 3.0 + ceiling 1.2, U≈0.15 W/m²K)
   infiltrationACH: 0.3
   windowAreaM2: 3.0
   gValue: 0.65
