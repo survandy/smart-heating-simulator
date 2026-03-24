@@ -1,4 +1,14 @@
-import type { Room, RoomId, HeatPumpState, WeatherPoint, OccupancySlot } from '@hc/shared';
+import type { PricePoint } from '@hc/forecast';
+import { NordPoolProvider, nordPoolProvider } from '@hc/forecast';
+import type {
+  ComparisonReport,
+  ComparisonSimTrackResult,
+  Room,
+  RoomId,
+  HeatPumpState,
+  WeatherPoint,
+  OccupancySlot,
+} from '@hc/shared';
 import type { ThermalModel } from './ThermalModel.js';
 import type { HeatPumpModel } from './HeatPumpModel.js';
 import type { NaiveController } from './NaiveController.js';
@@ -6,54 +16,6 @@ import type { ForecastAwareController } from './ForecastAwareController.js';
 
 /** Naive / Salus comparison track: fixed flow, COP from cop table at this flow (°C). */
 const COMPARISON_NAIVE_FLOW_TEMP_C = 40;
-
-// ── Public types ──────────────────────────────────────────────────────────────
-
-export type SimTrackResult = {
-  pumpRuntimeMinutes: number;
-  /** Electrical energy (kWh). */
-  energyConsumedKWh: number;
-  /** Thermal output delivered by the heat pump (kWh), ∫ outputKW·dt. */
-  energyProducedKWh: number;
-  cycleCount: number;
-  comfortViolationMinutes: number;
-  roomTempTrajectory: {
-    simTime: Date;
-    temps: Record<RoomId, number>;
-    pumpRunning: boolean;
-  }[];
-  pumpEvents: {
-    simTime: Date;
-    action: 'START' | 'STOP';
-    reason: string;
-    explanation: string;
-  }[];
-};
-
-export type ComparisonReport = {
-  generatedAt: Date;
-  horizonHours: number;
-  locationLabel: string;
-  forecastSummary: {
-    minTempC: number;
-    maxTempC: number;
-    avgTempC: number;
-  };
-  naive: SimTrackResult;
-  smart: SimTrackResult;
-  savedKWh: number;
-  savedMinutes: number;
-  savedPercent: number;
-  copAdvantage: number;
-  /** Mean supply temperature while naive pump is running (~40 °C). */
-  avgNaiveFlowTemp: number;
-  /** Mean supply temperature while smart pump is running (forecast-aware). */
-  avgSmartFlowTemp: number;
-  avgNaiveCOP: number;
-  avgSmartCOP: number;
-  /** COP improvement vs naive: `((avgSmartCOP / avgNaiveCOP) - 1) * 100` when naive COP > 0. */
-  copImprovement: number;
-};
 
 // ── ComparisonEngine ──────────────────────────────────────────────────────────
 
@@ -144,7 +106,7 @@ export class ComparisonEngine {
     });
   }
 
-  private makeEmptyTrack(): SimTrackResult {
+  private makeEmptyTrack(): ComparisonSimTrackResult {
     return {
       pumpRuntimeMinutes: 0,
       energyConsumedKWh: 0,
@@ -153,6 +115,8 @@ export class ComparisonEngine {
       comfortViolationMinutes: 0,
       roomTempTrajectory: [],
       pumpEvents: [],
+      totalCostEur: 0,
+      avgPriceEurKwh: 0,
     };
   }
 
@@ -163,10 +127,34 @@ export class ComparisonEngine {
     forecast: WeatherPoint[],
     startTime: Date,
     horizonHours: number,
+    prices: PricePoint[] = [],
     dtMinutes: number = 15,
   ): Promise<ComparisonReport> {
     const dtSeconds = dtMinutes * 60;
     const steps = Math.floor((horizonHours * 60) / dtMinutes);
+    const startMs = startTime.getTime();
+    const simEndInclusive = new Date(startMs + horizonHours * 3600 * 1000);
+    const simEndMs = simEndInclusive.getTime();
+
+    const simSlice = prices.filter((p) => {
+      const t = p.timestamp.getTime();
+      return t >= startMs && t <= simEndMs;
+    });
+
+    let simPrices: PricePoint[] = [];
+    if (simSlice.length > 0) {
+      const { cheap, expensive } = NordPoolProvider.calcThresholds(simSlice);
+      simPrices = simSlice.map((p) => ({
+        ...p,
+        isCheap: p.priceEurKwh <= cheap,
+        isExpensive: p.priceEurKwh >= expensive,
+      }));
+    }
+
+    const avgFallbackPrice =
+      simPrices.length > 0
+        ? simPrices.reduce((s, p) => s + p.priceEurKwh, 0) / simPrices.length
+        : 0;
 
     console.log('[SIM START]', JSON.stringify({
       startTime: startTime.toISOString(),
@@ -200,6 +188,10 @@ export class ComparisonEngine {
       const simTime = new Date(startTime.getTime() + i * dtMinutes * 60_000);
       const weather = this.interpolateWeather(forecast, simTime);
       const month = simTime.getMonth();
+
+      const currentPrice =
+        simPrices.length > 0 ? nordPoolProvider.getPriceAt(simPrices, simTime) : null;
+      const priceEurKwh = currentPrice?.priceEurKwh ?? avgFallbackPrice;
 
       // ── Naive track ───────────────────────────────────────────────────────
 
@@ -264,8 +256,10 @@ export class ComparisonEngine {
         naiveResult.pumpRuntimeMinutes += dtMinutes;
         if (naiveCop > 0) {
           const dtH = dtMinutes / 60;
-          naiveResult.energyConsumedKWh += (naivePump.outputKW / naiveCop) * dtH;
+          const naiveElectricityThisStep = (naivePump.outputKW / naiveCop) * dtH;
+          naiveResult.energyConsumedKWh += naiveElectricityThisStep;
           naiveResult.energyProducedKWh += naivePump.outputKW * dtH;
+          naiveResult.totalCostEur += naiveElectricityThisStep * priceEurKwh;
         }
       }
       if (naiveRooms.some((r) => r.currentTempC < r.minTempC)) {
@@ -291,7 +285,25 @@ export class ComparisonEngine {
         smartPump,
         remainingForecast,
         simTime,
+        simPrices,
       );
+
+      if (naiveAction === 'START') {
+        console.log(
+          '[COST CHECK]',
+          'simTime:',
+          simTime.toISOString().substring(11, 16),
+          'price:',
+          priceEurKwh.toFixed(4),
+          'foundPrice:',
+          currentPrice ? 'YES' : 'NO (fallback)',
+          'naiveAction:',
+          naiveAction,
+          'smartAction:',
+          smartHeatingCmd.action,
+        );
+      }
+
       const smartFlowC = smartHeatingCmd.flowTempC;
 
       if (smartHeatingCmd.action === 'START' && !smartPump.running) {
@@ -350,8 +362,10 @@ export class ComparisonEngine {
         smartResult.pumpRuntimeMinutes += dtMinutes;
         if (smartCop > 0) {
           const dtH = dtMinutes / 60;
-          smartResult.energyConsumedKWh += (smartPump.outputKW / smartCop) * dtH;
+          const smartElectricityThisStep = (smartPump.outputKW / smartCop) * dtH;
+          smartResult.energyConsumedKWh += smartElectricityThisStep;
           smartResult.energyProducedKWh += smartPump.outputKW * dtH;
+          smartResult.totalCostEur += smartElectricityThisStep * priceEurKwh;
         }
       }
       if (smartRooms.some((r) => r.currentTempC < r.minTempC)) {
@@ -386,6 +400,20 @@ export class ComparisonEngine {
     const copImprovement =
       avgNaiveCop > 0 ? ((avgSmartCop / avgNaiveCop) - 1) * 100 : 0;
 
+    naiveResult.avgPriceEurKwh =
+      naiveResult.energyConsumedKWh > 0
+        ? naiveResult.totalCostEur / naiveResult.energyConsumedKWh
+        : 0;
+    smartResult.avgPriceEurKwh =
+      smartResult.energyConsumedKWh > 0
+        ? smartResult.totalCostEur / smartResult.energyConsumedKWh
+        : 0;
+
+    const savedEur = naiveResult.totalCostEur - smartResult.totalCostEur;
+    const savedEurPct =
+      naiveResult.totalCostEur > 0 ? (savedEur / naiveResult.totalCostEur) * 100 : 0;
+    const pricesAvailable = simPrices.length > 0;
+
     const avgNaiveCopFromEnergy =
       naiveResult.energyConsumedKWh > 0
         ? (naiveResult.energyProducedKWh / naiveResult.energyConsumedKWh).toFixed(2)
@@ -415,6 +443,13 @@ export class ComparisonEngine {
           smartFlowCount > 0 ? Number((smartFlowSum / smartFlowCount).toFixed(2)) : 0,
         avgNaiveCOP: avgNaiveCopFromEnergy,
         avgSmartCOP: avgSmartCopFromEnergy,
+        naiveCostEur: naiveResult.totalCostEur.toFixed(4),
+        smartCostEur: smartResult.totalCostEur.toFixed(4),
+        savedEur: savedEur.toFixed(4),
+        savedEurPct: savedEurPct.toFixed(2),
+        pricesAvailable,
+        avgPricePaidNaive: naiveResult.avgPriceEurKwh.toFixed(6),
+        avgPricePaidSmart: smartResult.avgPriceEurKwh.toFixed(6),
       }),
     );
 
@@ -442,6 +477,9 @@ export class ComparisonEngine {
       avgNaiveCOP: avgNaiveCop,
       avgSmartCOP: avgSmartCop,
       copImprovement,
+      savedEur,
+      savedEurPct,
+      pricesAvailable,
     };
   }
 }

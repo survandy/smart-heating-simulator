@@ -1,13 +1,23 @@
+# Calibrated for ~100 m² B-class house with heat recovery ventilation (HRV).
+# Room UA values are lumped transmission + envelope; ventilation losses reduced vs natural.
+#
+# Total UA: 25 + 6 + 14 + 11 = 56 W/°C
+# At −10 °C outdoor, indoor setpoint 21 °C → ΔT ≈ 31 °C
+#   Heat loss ≈ 56 × 31 = 1736 W ≈ 1.74 kW (average steady-state space heat)
+# Pump at COP 3.8 → 1740 / 3.8 ≈ 458 W electrical (average)
+# Monthly heat-only (order-of-mag): 458 W × 744 h / 1000 ≈ 341 kWh
+# With DHW and other factors: ~400–500 kWh total heat pump (typical band, not a guarantee)
+
 living_room:
   name: Living Room
   initialTempC: 21.0
   zoneId: zone_day
-  floorAreaM2: 28
-  volumeM3: 70
-  thermalMassKJperC: 4200
-  uaCoefficient: 14        # W/°C (walls 5.25 + windows 6.0 + ceiling 2.8, U≈0.15 W/m²K)
+  floorAreaM2: 45
+  volumeM3: 113
+  thermalMassKJperC: 6750
+  uaCoefficient: 25
   infiltrationACH: 0.4
-  windowAreaM2: 6.0
+  windowAreaM2: 9.6
   gValue: 0.6
   targetTempC: 21
   minTempC: 16
@@ -23,12 +33,12 @@ bathroom:
   name: Bathroom
   initialTempC: 22.0
   zoneId: zone_wet
-  floorAreaM2: 6
-  volumeM3: 15
-  thermalMassKJperC: 800
-  uaCoefficient: 4         # W/°C (walls 2.4 + windows 0.5 + ceiling 0.6, U≈0.15 W/m²K)
+  floorAreaM2: 10
+  volumeM3: 25
+  thermalMassKJperC: 1200
+  uaCoefficient: 6
   infiltrationACH: 0.8
-  windowAreaM2: 0.5
+  windowAreaM2: 0.8
   gValue: 0.5
   targetTempC: 22
   minTempC: 18
@@ -42,14 +52,14 @@ bathroom:
 
 bedroom:
   name: Bedroom
-  initialTempC: 19.0
+  initialTempC: 18.0
   zoneId: zone_night
-  floorAreaM2: 16
-  volumeM3: 40
-  thermalMassKJperC: 2800
-  uaCoefficient: 8         # W/°C (walls 4.2 + windows 2.0 + ceiling 1.6, U≈0.15 W/m²K)
+  floorAreaM2: 26
+  volumeM3: 65
+  thermalMassKJperC: 3900
+  uaCoefficient: 14
   infiltrationACH: 0.3
-  windowAreaM2: 2.0
+  windowAreaM2: 3.3
   gValue: 0.6
   targetTempC: 18
   minTempC: 14
@@ -63,12 +73,12 @@ office:
   name: Office
   initialTempC: 20.0
   zoneId: zone_day
-  floorAreaM2: 12
-  volumeM3: 30
-  thermalMassKJperC: 1600
-  uaCoefficient: 8         # W/°C (walls 3.6 + windows 3.0 + ceiling 1.2, U≈0.15 W/m²K)
+  floorAreaM2: 19
+  volumeM3: 48
+  thermalMassKJperC: 2850
+  uaCoefficient: 11
   infiltrationACH: 0.3
-  windowAreaM2: 3.0
+  windowAreaM2: 4.8
   gValue: 0.65
   targetTempC: 20
   minTempC: 15

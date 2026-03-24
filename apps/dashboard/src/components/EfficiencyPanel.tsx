@@ -20,6 +20,9 @@ const MUTED    = '#3a5a7a';
 const NAIVE_C  = '#ff6633';
 const SMART_C  = '#00ff88';
 const TAB_INACTIVE = '#4a6a7a';
+/** Muted notice (Nord Pool unavailable, etc.) */
+const NOTICE_MUTED = '#4a6a7a';
+const EXTRA_COST_C = '#ff4444';
 const API_URL  = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
 
 const DATE_INPUT_STYLE: React.CSSProperties = {
@@ -270,6 +273,308 @@ function MetricsGrid({ report }: { report: ComparisonReport }) {
         </div>
         <div style={{ fontSize: 10, color: MUTED, marginTop: 4 }}>
           {savedKWh >= 0 ? 'saved' : 'extra'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** €/kWh → cents/kWh for display */
+function eurKwhToCents(eurPerKwh: number): number {
+  return eurPerKwh * 100;
+}
+
+const BANNER_INSUFFICIENT_BORDER = '#1a3a2a';
+const BANNER_INSUFFICIENT_BG = '#0a1a12';
+const BANNER_INSUFFICIENT_TEXT = '#4a8a6a';
+const BANNER_API_BORDER = '#3a2a1a';
+const BANNER_API_BG = '#1a1208';
+
+/** Nord Pool day-ahead: UI hint uses local wall clock ≥ this hour (align browser to CET when checking). */
+const NORD_POOL_PUBLISH_HOUR_LOCAL = 13;
+
+function CostAnalysisSectionTitle() {
+  return (
+    <div
+      style={{
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: '0.12em',
+        color: MUTED,
+        textTransform: 'uppercase',
+        marginBottom: 8,
+      }}
+    >
+      Cost analysis <span style={{ color: NOTICE_MUTED, fontWeight: 500 }}>(Nord Pool prices)</span>
+    </div>
+  );
+}
+
+function CostAnalysisBlock({
+  report,
+  mode,
+  selectedHorizon,
+}: {
+  report: ComparisonReport;
+  mode: 'live' | 'historical';
+  selectedHorizon: number;
+}) {
+  if (mode === 'live') {
+    const now = new Date();
+    const pricesPublished = now.getHours() >= NORD_POOL_PUBLISH_HOUR_LOCAL;
+    const horizonHours = selectedHorizon;
+    const showCostAnalysis =
+      report.pricesAvailable && horizonHours <= 48 && pricesPublished;
+
+    if (!showCostAnalysis) {
+      const reason = !pricesPublished
+        ? 'Nord Pool publishes next-day prices at 13:00 CET. Available today after 13:00.'
+        : horizonHours > 48
+          ? 'Cost analysis available for 24h and 48h horizons only. Nord Pool publishes prices 24h ahead.'
+          : 'Price data unavailable for this period.';
+
+      return (
+        <div style={{ marginTop: 22 }}>
+          <CostAnalysisSectionTitle />
+          <div
+            style={{
+              border: '1px solid #1a3a2a',
+              background: '#0a1a12',
+              borderRadius: 4,
+              padding: '12px 16px',
+              marginTop: 8,
+              color: '#4a8a6a',
+              fontSize: 11,
+              fontFamily: FONT,
+            }}
+          >
+            <span style={{ color: '#00ff88' }}>⚡ NORD POOL PRICES</span>
+            <br />
+            <br />
+            {reason}
+          </div>
+        </div>
+      );
+    }
+  }
+
+  const reason = report.pricesUnavailableReason;
+
+  if (mode === 'historical' && !report.pricesAvailable && reason === 'INSUFFICIENT_COVERAGE') {
+    const cov = report.pricesCoverageHours ?? 0;
+    const horizon = report.horizonHours;
+    const reqH = report.pricesRequiredHours;
+    const reqLabel =
+      reqH !== undefined ? `${Math.ceil(reqH)}h (80% of ${horizon}h)` : `${horizon}h`;
+    return (
+      <div style={{ marginTop: 22 }}>
+        <CostAnalysisSectionTitle />
+        <div
+          style={{
+            border: `1px solid ${BANNER_INSUFFICIENT_BORDER}`,
+            background: BANNER_INSUFFICIENT_BG,
+            borderRadius: 6,
+            padding: '14px 18px',
+            fontFamily: FONT,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: SMART_C, letterSpacing: '0.08em', marginBottom: 10 }}>
+            <span aria-hidden>⚡</span> NORD POOL PRICES
+          </div>
+          <div style={{ fontSize: 11, color: BANNER_INSUFFICIENT_TEXT, lineHeight: 1.55 }}>
+            <div>Insufficient price data for this horizon.</div>
+            <div style={{ marginTop: 6 }}>Nord Pool publishes next-day prices at 13:00 CET.</div>
+            <div style={{ marginTop: 6 }}>
+              Available: {cov}h of {horizon}h required
+              {reqH !== undefined ? (
+                <span style={{ opacity: 0.85 }}> (min {reqLabel})</span>
+              ) : null}
+            </div>
+            <div style={{ marginTop: 10 }}>Showing energy savings only (COP optimization).</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'historical' && !report.pricesAvailable && reason === 'API_ERROR') {
+    return (
+      <div style={{ marginTop: 22 }}>
+        <CostAnalysisSectionTitle />
+        <div
+          style={{
+            border: `1px solid ${BANNER_API_BORDER}`,
+            background: BANNER_API_BG,
+            borderRadius: 6,
+            padding: '14px 18px',
+            fontFamily: FONT,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#ff8800', letterSpacing: '0.08em', marginBottom: 8 }}>
+            <span aria-hidden>⚠</span> NORD POOL UNAVAILABLE
+          </div>
+          <div style={{ fontSize: 11, color: BANNER_INSUFFICIENT_TEXT, lineHeight: 1.55 }}>
+            <div>Could not fetch electricity prices.</div>
+            <div style={{ marginTop: 8 }}>Showing energy savings only.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'historical' && !report.pricesAvailable && reason === 'HISTORICAL_ONLY') {
+    return (
+      <div style={{ marginTop: 22 }}>
+        <CostAnalysisSectionTitle />
+        <div
+          style={{
+            border: `1px solid ${BANNER_INSUFFICIENT_BORDER}`,
+            background: BANNER_INSUFFICIENT_BG,
+            borderRadius: 6,
+            padding: '14px 18px',
+            fontFamily: FONT,
+            fontSize: 11,
+            color: BANNER_INSUFFICIENT_TEXT,
+            lineHeight: 1.55,
+          }}
+        >
+          Historical replay uses archived weather; day-ahead Nord Pool series is not applied for past dates.
+          Showing energy savings only (COP optimization).
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'historical' && !report.pricesAvailable) {
+    return (
+      <div
+        style={{
+          marginTop: 18,
+          padding: '10px 12px',
+          fontSize: 11,
+          color: NOTICE_MUTED,
+          fontFamily: FONT,
+          letterSpacing: '0.04em',
+          borderLeft: `3px solid ${BORDER}`,
+        }}
+      >
+        Nord Pool prices unavailable for this period — showing energy only
+      </div>
+    );
+  }
+
+  const { naive, smart, savedEur, savedEurPct } = report;
+  const costBetter = savedEur >= 0;
+  const deltaAvgCents = eurKwhToCents(naive.avgPriceEurKwh - smart.avgPriceEurKwh);
+
+  const savedMoneyCell = (eur: number) => {
+    const better = eur >= 0;
+    const color = eur === 0 ? MUTED : better ? SMART_C : EXTRA_COST_C;
+    if (eur === 0) {
+      return <span style={{ color: MUTED }}>—</span>;
+    }
+    const abs = Math.abs(eur);
+    const sign = better ? '−' : '+';
+    return (
+      <span style={{ color, fontWeight: 600 }}>
+        {sign}€{abs.toFixed(2)}
+      </span>
+    );
+  };
+
+  const savedCentsCell = (deltaC: number) => {
+    const better = deltaC >= 0;
+    const color = deltaC === 0 ? MUTED : better ? SMART_C : EXTRA_COST_C;
+    if (deltaC === 0) {
+      return <span style={{ color: MUTED }}>—</span>;
+    }
+    const abs = Math.abs(deltaC);
+    const sign = better ? '−' : '+';
+    return (
+      <span style={{ color, fontWeight: 600 }}>
+        {sign}{abs.toFixed(1)} ¢
+      </span>
+    );
+  };
+
+  const cell = (content: React.ReactNode, align: 'left' | 'right' | 'center' = 'right') => (
+    <td style={{ padding: '8px 12px', textAlign: align, color: TEXT, fontSize: 12, borderBottom: `1px solid ${DIM}` }}>
+      {content}
+    </td>
+  );
+  const head = (content: React.ReactNode, color = MUTED) => (
+    <th style={{ padding: '6px 12px', textAlign: 'right', color, fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', borderBottom: `1px solid ${BORDER}` }}>
+      {content}
+    </th>
+  );
+
+  return (
+    <div style={{ marginTop: 22 }}>
+      <CostAnalysisSectionTitle />
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: FONT }}>
+            <thead>
+              <tr>
+                <th style={{ padding: '6px 12px', textAlign: 'left', color: MUTED, fontSize: 10, fontWeight: 400, borderBottom: `1px solid ${BORDER}` }} />
+                {head('NAIVE (Salus)', NAIVE_C)}
+                {head('SMART (Forecast)', SMART_C)}
+                {head('SAVED')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={{ padding: '8px 12px', color: MUTED, fontSize: 11, borderBottom: `1px solid ${DIM}` }}>
+                  Electricity cost
+                </td>
+                {cell(`€${naive.totalCostEur.toFixed(2)}`)}
+                {cell(`€${smart.totalCostEur.toFixed(2)}`)}
+                {cell(savedMoneyCell(savedEur))}
+              </tr>
+              <tr>
+                <td style={{ padding: '8px 12px', color: MUTED, fontSize: 11, borderBottom: `1px solid ${DIM}` }}>
+                  Avg price paid
+                </td>
+                {cell(`${eurKwhToCents(naive.avgPriceEurKwh).toFixed(1)} ¢/kWh`)}
+                {cell(`${eurKwhToCents(smart.avgPriceEurKwh).toFixed(1)} ¢/kWh`)}
+                {cell(savedCentsCell(deltaAvgCents))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div
+          style={{
+            minWidth: 120,
+            padding: '14px 18px',
+            background: costBetter ? '#001a08' : '#1a0000',
+            border: `1px solid ${costBetter ? '#004d20' : '#4d0000'}`,
+            borderRadius: 8,
+            textAlign: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ fontSize: 10, color: MUTED, letterSpacing: '0.1em', marginBottom: 4 }}>
+            {costBetter ? 'COST SAVED' : 'EXTRA COST'}
+          </div>
+          <div
+            style={{
+              fontSize: 26,
+              fontWeight: 700,
+              lineHeight: 1.1,
+              color: costBetter ? SMART_C : EXTRA_COST_C,
+            }}
+          >
+            {costBetter ? '−' : '+'}€{Math.abs(savedEur).toFixed(2)}
+          </div>
+          <div
+            style={{
+              fontSize: 10,
+              color: savedEurPct >= 0 ? MUTED : EXTRA_COST_C,
+              marginTop: 6,
+            }}
+          >
+            {Math.abs(savedEurPct).toFixed(1)}% {savedEurPct >= 0 ? 'saved' : 'extra vs naive'}
+          </div>
         </div>
       </div>
     </div>
@@ -732,6 +1037,7 @@ export default function EfficiencyPanel() {
       <section>
         <SectionLabel>Summary</SectionLabel>
         <MetricsGrid report={report} />
+        <CostAnalysisBlock report={report} mode={mode} selectedHorizon={horizon} />
       </section>
 
       {/* Section 3 — Temperature chart */}

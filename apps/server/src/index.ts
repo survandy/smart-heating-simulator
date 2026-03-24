@@ -22,7 +22,15 @@ import type { EngineConfig, HeatPumpConfig, NightSetbackConfig } from '@hc/core'
 import { SimulationOrchestrator } from '@hc/simulator';
 import type { OrchestratorConfig } from '@hc/simulator';
 import { ForecastService } from '@hc/forecast';
-import { initOrchestrator, overrideState, pushDecision, decisionLog, initComparison, initBroadcast } from './state.js';
+import {
+  initOrchestrator,
+  overrideState,
+  pushDecision,
+  decisionLog,
+  initComparison,
+  initBroadcast,
+  getOrchestrator,
+} from './state.js';
 
 import { zonesRouter } from './routes/zones.js';
 import { forecastRouter } from './routes/forecast.js';
@@ -280,6 +288,26 @@ setInterval(() => {
       snapshot.simTime,
     );
 
+    console.log(
+      '[LIVE DECISION]',
+      'rooms:',
+      snapshot.rooms.map(
+        (r) =>
+          r.id.substring(0, 4) +
+          '=' +
+          r.currentTempC.toFixed(2) +
+          '(target=' +
+          r.targetTempC +
+          ')',
+      ),
+      'pump.running:',
+      snapshot.heatPumpState.running,
+      'decision:',
+      decision.action,
+      'reason:',
+      decision.reason,
+    );
+
     pushDecision(decision);
 
     if (decision.action !== 'HOLD') {
@@ -303,6 +331,35 @@ app.use(express.json());
 
 app.get('/health', async (_req, res) => {
   res.json({ status: 'ok', uptime: process.uptime() });
+});
+
+/**
+ * Live room temps + sim clock — same source as WebSocket `snapshot` (`orchestrator.getLastSnapshot()`).
+ * Example: `curl -s http://localhost:3000/api/simulation/state | jq .rooms`
+ */
+app.get('/api/simulation/state', (_req, res) => {
+  const snap = getOrchestrator().getLastSnapshot();
+  if (snap === null) {
+    res.status(503).json({ error: 'No snapshot yet (orchestrator not ticked)' });
+    return;
+  }
+  res.json({
+    simTime: snap.simTime,
+    outdoorTempC: snap.outdoorTempC,
+    solarIrradianceWm2: snap.solarIrradianceWm2,
+    rooms: snap.rooms.map((r) => ({
+      id: r.id,
+      name: r.name,
+      currentTempC: r.currentTempC,
+      targetTempC: r.targetTempC,
+      minTempC: r.minTempC,
+    })),
+    heatPump: {
+      running: snap.heatPumpState.running,
+      outputKW: snap.heatPumpState.outputKW,
+      flowTempC: snap.heatPumpState.flowTempC,
+    },
+  });
 });
 
 app.use('/api/zones', zonesRouter);

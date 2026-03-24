@@ -1,3 +1,5 @@
+import type { PricePoint } from '@hc/forecast';
+import { nordPoolProvider } from '@hc/forecast';
 import type { HeatPumpState, HeatingCommand, Room, RoomId, WeatherPoint } from '@hc/shared';
 import { HeatPumpModel } from './HeatPumpModel.js';
 import { ThermalModel } from './ThermalModel.js';
@@ -150,6 +152,7 @@ export class ForecastAwareController {
     pump: HeatPumpState,
     forecast: WeatherPoint[],
     now: Date,
+    prices?: PricePoint[],
   ): HeatingCommand {
     const minRuntime = this.config.minRuntimeMinutes ?? 10;
     const minOff = this.config.minOffTimeMinutes ?? 5;
@@ -189,9 +192,22 @@ export class ForecastAwareController {
         break;
     }
 
+    const commandStrategy = this.resolveCommandStrategy(forecastStrategy, now, nightSetback);
+    let priceMeta: Pick<HeatingCommand, 'currentPriceEurKwh' | 'isPriceCheap' | 'isPriceExpensive'> | undefined;
+
+    const currentPrice =
+      prices !== undefined && prices.length > 0 ? nordPoolProvider.getPriceAt(prices, now) : null;
+
+    if (currentPrice) {
+      priceMeta = {
+        currentPriceEurKwh: currentPrice.priceEurKwh,
+        isPriceCheap: currentPrice.isCheap,
+        isPriceExpensive: currentPrice.isExpensive,
+      };
+    }
+
     const sourceTemp = this.heatPumpModel.getSourceTemp(month);
     const estimatedCOP = this.heatPumpModel.calcCOP(sourceTemp, targetFlowTemp);
-    const commandStrategy = this.resolveCommandStrategy(forecastStrategy, now, nightSetback);
 
     const base = (): Omit<HeatingCommand, 'action' | 'reason' | 'explanation'> => ({
       flowTempC: targetFlowTemp,
@@ -200,7 +216,17 @@ export class ForecastAwareController {
       forecastHorizonH: 24,
       estimatedCOP,
       estimatedSavingVsNaive: ((estimatedCOP - 3.0) / 3.0) * 100,
+      ...priceMeta,
     });
+
+    /** Price shifts START threshold only; STOP always at target+1.5°C (baseline v2.0). */
+    const stopBand = 1.5;
+    let startBand = 1.0;
+    if (currentPrice?.isCheap) {
+      startBand = 0.5;
+    } else if (currentPrice?.isExpensive) {
+      startBand = 2.0;
+    }
 
     // Compressor protection (same as NaiveController — before hysteresis).
     if (pump.running && pump.lastStartedAt !== null) {
@@ -227,24 +253,25 @@ export class ForecastAwareController {
       }
     }
 
-    // Thermostat hysteresis matches NaiveController (START/STOP only; flow still dynamic).
-    const anyRoomCold = rooms.some((r) => r.currentTempC < r.targetTempC - 1.0);
-    const allRoomsWarm = rooms.every((r) => r.currentTempC > r.targetTempC + 1.5);
+    const anyRoomCold = rooms.some((r) => r.currentTempC < r.targetTempC - startBand);
+    const allRoomsWarm = rooms.every((r) => r.currentTempC > r.targetTempC + stopBand);
+
+    const shouldStart = anyRoomCold;
 
     const action: HeatingCommand['action'] = pump.running
       ? allRoomsWarm
         ? 'STOP'
         : 'HOLD'
-      : anyRoomCold
+      : shouldStart
         ? 'START'
         : 'HOLD';
 
     const stratLine = this.buildExplanation(commandStrategy, targetFlowTemp, estimatedCOP, outdoorTemp);
     const explanation =
       action === 'START'
-        ? `Room(s) below target−1.0°C. ${stratLine}`
+        ? `Room(s) below target−${startBand}°C. ${stratLine}`
         : action === 'STOP'
-          ? `All rooms above target+1.5°C. ${stratLine}`
+          ? `All rooms above target+${stopBand}°C. ${stratLine}`
           : stratLine;
 
     return {

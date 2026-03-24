@@ -11,6 +11,7 @@
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
+    "@hc/forecast": "workspace:*",
     "@hc/shared": "workspace:*"
   }
 }

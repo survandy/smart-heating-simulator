@@ -14,7 +14,7 @@ engine:
   dhwIntervalHours: 5
 
 heatPump:
-  nominalOutputKW: 4.5
+  nominalOutputKW: 4.8
 
 nightSetback:
   enabled: false          # feature flag, OFF by default

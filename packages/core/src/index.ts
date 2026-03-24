@@ -8,4 +8,9 @@ export { NaiveController } from './engine/NaiveController.js';
 export { ForecastAwareController } from './engine/ForecastAwareController.js';
 export type { HeatingConfig, NightSetbackConfig } from './engine/ForecastAwareController.js';
 export { ComparisonEngine } from './engine/ComparisonEngine.js';
-export type { ComparisonReport, SimTrackResult } from './engine/ComparisonEngine.js';
+export type {
+  ComparisonReport,
+  ComparisonSimTrackResult,
+  ComparisonSimTrackResult as SimTrackResult,
+  PricesUnavailableReason,
+} from '@hc/shared';

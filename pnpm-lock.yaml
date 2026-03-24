@@ -125,6 +125,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@hc/forecast':
+        specifier: workspace:*
+        version: link:../forecast
       '@hc/shared':
         specifier: workspace:*
         version: link:../shared

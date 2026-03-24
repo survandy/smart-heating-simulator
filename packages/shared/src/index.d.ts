@@ -64,6 +64,9 @@ export interface HeatingCommand {
     forecastHorizonH: number;
     estimatedCOP: number;
     estimatedSavingVsNaive: number;
+    currentPriceEurKwh?: number;
+    isPriceCheap?: boolean;
+    isPriceExpensive?: boolean;
 }
 export type DecisionAction = HeatingCommand['action'];
 export type DecisionFrame = {
@@ -134,6 +137,54 @@ export type SimulationSnapshot = {
     outdoorTempC: number;
     solarIrradianceWm2: number;
     lastDecision: DecisionFrame | null;
+};
+export type ComparisonSimTrackResult = {
+    pumpRuntimeMinutes: number;
+    energyConsumedKWh: number;
+    energyProducedKWh: number;
+    cycleCount: number;
+    comfortViolationMinutes: number;
+    roomTempTrajectory: {
+        simTime: Date;
+        temps: Partial<Record<RoomId, number>>;
+        pumpRunning: boolean;
+    }[];
+    pumpEvents: {
+        simTime: Date;
+        action: 'START' | 'STOP';
+        reason: string;
+        explanation: string;
+    }[];
+    totalCostEur: number;
+    avgPriceEurKwh: number;
+};
+export type PricesUnavailableReason = 'INSUFFICIENT_COVERAGE' | 'API_ERROR' | 'HISTORICAL_ONLY';
+export type ComparisonReport = {
+    generatedAt: Date;
+    horizonHours: number;
+    locationLabel: string;
+    forecastSummary: {
+        minTempC: number;
+        maxTempC: number;
+        avgTempC: number;
+    };
+    naive: ComparisonSimTrackResult;
+    smart: ComparisonSimTrackResult;
+    savedKWh: number;
+    savedMinutes: number;
+    savedPercent: number;
+    copAdvantage: number;
+    avgNaiveFlowTemp: number;
+    avgSmartFlowTemp: number;
+    avgNaiveCOP: number;
+    avgSmartCOP: number;
+    copImprovement: number;
+    savedEur: number;
+    savedEurPct: number;
+    pricesAvailable: boolean;
+    pricesUnavailableReason?: PricesUnavailableReason;
+    pricesCoverageHours?: number;
+    pricesRequiredHours?: number;
 };
 export interface DhwCycleEstimate {
     estimatedStartTime: Date;

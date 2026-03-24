@@ -88,6 +88,10 @@ export interface HeatingCommand {
   estimatedCOP: number;
   /** vs fixed-flow naive baseline (e.g. kWh delta or normalized saving). */
   estimatedSavingVsNaive: number;
+  /** Present when hourly Nord Pool / Elering prices were supplied to the controller. */
+  currentPriceEurKwh?: number;
+  isPriceCheap?: boolean;
+  isPriceExpensive?: boolean;
 }
 
 /** Same union as `HeatingCommand['action']`; kept for `DecisionFrame` and simple controllers. */
@@ -161,6 +165,72 @@ export type SimulationSnapshot = {
   outdoorTempC: number;
   solarIrradianceWm2: number;
   lastDecision: DecisionFrame | null;
+};
+
+/** One simulation branch (naive Salus vs smart) inside {@link ComparisonReport}. */
+export type ComparisonSimTrackResult = {
+  pumpRuntimeMinutes: number;
+  /** Electrical energy (kWh). */
+  energyConsumedKWh: number;
+  /** Thermal output delivered by the heat pump (kWh). */
+  energyProducedKWh: number;
+  cycleCount: number;
+  comfortViolationMinutes: number;
+  roomTempTrajectory: {
+    simTime: Date;
+    temps: Partial<Record<RoomId, number>>;
+    pumpRunning: boolean;
+  }[];
+  pumpEvents: {
+    simTime: Date;
+    action: 'START' | 'STOP';
+    reason: string;
+    explanation: string;
+  }[];
+  /** Total electricity cost (€), Σ (step kWh × €/kWh). */
+  totalCostEur: number;
+  /** Effective average €/kWh: totalCostEur / energyConsumedKWh when consumption > 0. */
+  avgPriceEurKwh: number;
+};
+
+/** Why cost breakdown from Nord Pool is omitted from {@link ComparisonReport}. */
+export type PricesUnavailableReason =
+  | 'INSUFFICIENT_COVERAGE'
+  | 'API_ERROR'
+  | 'HISTORICAL_ONLY';
+
+/** Result of parallel naive vs forecast-aware comparison simulation. */
+export type ComparisonReport = {
+  generatedAt: Date;
+  horizonHours: number;
+  locationLabel: string;
+  forecastSummary: {
+    minTempC: number;
+    maxTempC: number;
+    avgTempC: number;
+  };
+  naive: ComparisonSimTrackResult;
+  smart: ComparisonSimTrackResult;
+  savedKWh: number;
+  savedMinutes: number;
+  savedPercent: number;
+  copAdvantage: number;
+  avgNaiveFlowTemp: number;
+  avgSmartFlowTemp: number;
+  avgNaiveCOP: number;
+  avgSmartCOP: number;
+  copImprovement: number;
+  savedEur: number;
+  /** `savedEur / naive.totalCostEur * 100` when naive cost > 0. */
+  savedEurPct: number;
+  /** True when Nord Pool / Elering hourly prices were supplied (non-empty array). */
+  pricesAvailable: boolean;
+  /** Set when `pricesAvailable` is false (live: API/coverage; historical: typical default). */
+  pricesUnavailableReason?: PricesUnavailableReason;
+  /** Hourly price points received before any live coverage filter (e.g. insufficient vs horizon). */
+  pricesCoverageHours?: number;
+  /** Minimum hourly points required for live price optimization (e.g. 80% of horizon). */
+  pricesRequiredHours?: number;
 };
 
 export interface DhwCycleEstimate {

@@ -1,5 +1,7 @@
 import express from 'express';
 import type { ComparisonReport } from '@hc/core';
+import type { PricePoint } from '@hc/forecast';
+import { nordPoolProvider } from '@hc/forecast';
 import {
   getOrchestrator,
   getComparisonEngine,
@@ -38,6 +40,24 @@ function inclusiveCalendarDaySpan(startDate: string, endDate: string): number {
 
 let lastReport: ComparisonReport | null = null;
 
+type NordPoolFetchResult = { prices: PricePoint[]; ok: boolean };
+
+async function fetchComparisonPrices(
+  startTime: Date,
+  horizonHours: number,
+): Promise<NordPoolFetchResult> {
+  const priceStart = new Date(startTime.getTime() - 3600 * 1000);
+  const priceEnd = new Date(startTime.getTime() + horizonHours * 3600 * 1000);
+  try {
+    const prices = await nordPoolProvider.getPrices(priceStart, priceEnd);
+    console.log(`[comparison] Nord Pool prices: ${prices.length} points`);
+    return { prices, ok: true };
+  } catch (err) {
+    console.warn('[comparison] Nord Pool unavailable, running without prices', err);
+    return { prices: [], ok: false };
+  }
+}
+
 export async function triggerComparison(horizonHours: number): Promise<ComparisonReport> {
   const h = Math.min(168, Math.max(6, horizonHours));
 
@@ -60,8 +80,41 @@ export async function triggerComparison(horizonHours: number): Promise<Compariso
     ? snapshot!.rooms
     : orchestrator.getRooms();
   const startTime = new Date();
+  const priceFetch = await fetchComparisonPrices(startTime, h);
+  let prices = priceFetch.prices;
 
-  const report = await engine.runComparison(rooms, forecast, startTime, h);
+  const pricePatch: Partial<
+    Pick<ComparisonReport, 'pricesUnavailableReason' | 'pricesCoverageHours' | 'pricesRequiredHours'>
+  > = {};
+
+  if (!priceFetch.ok) {
+    pricePatch.pricesUnavailableReason = 'API_ERROR';
+  } else {
+    const coverageHours = prices.length;
+    // Nord Pool publishes max ~36h ahead (today + tomorrow after 13:00 CET).
+    // For any horizon > 36h, we only require 24h minimum coverage.
+    const requiredHours = Math.min(h * 0.8, 24);
+    if (coverageHours < requiredHours) {
+      console.log(
+        `[comparison] Nord Pool coverage insufficient: ${coverageHours}h of ${h}h required — disabling price optimization`,
+      );
+      prices = [];
+      pricePatch.pricesUnavailableReason = 'INSUFFICIENT_COVERAGE';
+      pricePatch.pricesCoverageHours = coverageHours;
+      pricePatch.pricesRequiredHours = requiredHours;
+    }
+  }
+
+  const lastTs =
+    prices.length > 0 ? prices[prices.length - 1]?.timestamp : undefined;
+  console.log(
+    `[comparison] Nord Pool prices available: ${prices.length} points, covering until: ${
+      lastTs instanceof Date ? lastTs.toISOString() : 'none'
+    }`,
+  );
+
+  const report = await engine.runComparison(rooms, forecast, startTime, h, prices);
+  Object.assign(report, pricePatch);
   lastReport = report;
 
   const broadcast = getBroadcast();
@@ -70,7 +123,10 @@ export async function triggerComparison(horizonHours: number): Promise<Compariso
   console.log(
     `[comparison] horizonHours=${h}` +
     ` saved=${report.savedKWh.toFixed(2)} kWh (${report.savedPercent.toFixed(1)}%)` +
-    ` COP advantage=${report.copAdvantage.toFixed(2)}`,
+    ` COP advantage=${report.copAdvantage.toFixed(2)}` +
+    ` savedEur=${report.savedEur.toFixed(4)} (${report.savedEurPct.toFixed(1)}%)` +
+    ` avgPricePaid naive=${report.naive.avgPriceEurKwh.toFixed(5)} smart=${report.smart.avgPriceEurKwh.toFixed(5)} €/kWh` +
+    ` prices=${report.pricesAvailable}`,
   );
   console.log('[comparison] naive runtime:', report.naive.pumpRuntimeMinutes, 'min');
   console.log('[comparison] smart runtime:', report.smart.pumpRuntimeMinutes, 'min');
@@ -128,8 +184,20 @@ export async function triggerHistoricalComparison(
     ? snapshot!.rooms
     : orchestrator.getRooms();
 
-  const report = await engine.runComparison(rooms, forecast, startTime, horizonHours);
+  const priceFetch = await fetchComparisonPrices(startTime, horizonHours);
+  let prices = priceFetch.prices;
+  const histPricePatch: Partial<
+    Pick<ComparisonReport, 'pricesUnavailableReason' | 'pricesCoverageHours' | 'pricesRequiredHours'>
+  > = {};
+  if (!priceFetch.ok) {
+    histPricePatch.pricesUnavailableReason = 'API_ERROR';
+  }
+  const report = await engine.runComparison(rooms, forecast, startTime, horizonHours, prices);
   report.locationLabel = `Tallinn, Estonia — ${startDate} → ${endDate}`;
+  Object.assign(report, histPricePatch);
+  if (!report.pricesAvailable && report.pricesUnavailableReason === undefined) {
+    report.pricesUnavailableReason = 'HISTORICAL_ONLY';
+  }
   lastReport = report;
 
   const broadcast = getBroadcast();
@@ -138,7 +206,10 @@ export async function triggerHistoricalComparison(
   console.log(
     `[comparison] historical horizonHours=${horizonHours}` +
     ` saved=${report.savedKWh.toFixed(2)} kWh (${report.savedPercent.toFixed(1)}%)` +
-    ` COP advantage=${report.copAdvantage.toFixed(2)}`,
+    ` COP advantage=${report.copAdvantage.toFixed(2)}` +
+    ` savedEur=${report.savedEur.toFixed(4)} (${report.savedEurPct.toFixed(1)}%)` +
+    ` avgPricePaid naive=${report.naive.avgPriceEurKwh.toFixed(5)} smart=${report.smart.avgPriceEurKwh.toFixed(5)} €/kWh` +
+    ` prices=${report.pricesAvailable}`,
   );
 
   return report;
