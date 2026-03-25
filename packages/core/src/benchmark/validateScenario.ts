@@ -49,4 +49,35 @@ export function validateScenario(scenario: BenchmarkScenario): void {
       scenario.id,
     );
   }
+
+  if (scenario.dhw) {
+    const { tank, drawProfile } = scenario.dhw;
+    if (!(tank.minTempC < tank.targetTempC && tank.targetTempC < tank.maxTempC)) {
+      throw new BenchmarkScenarioValidationError(
+        'dhw.tank requires minTempC < targetTempC < maxTempC',
+        scenario.id,
+      );
+    }
+    if (!Number.isFinite(tank.heatingPowerKW) || tank.heatingPowerKW <= 0) {
+      throw new BenchmarkScenarioValidationError('dhw.tank.heatingPowerKW must be > 0', scenario.id);
+    }
+    if (!Number.isFinite(tank.thermalMassKJperC) || tank.thermalMassKJperC <= 0) {
+      throw new BenchmarkScenarioValidationError('dhw.tank.thermalMassKJperC must be > 0', scenario.id);
+    }
+    for (const w of drawProfile.windows) {
+      if (
+        !Number.isFinite(w.startMinuteUtc) ||
+        !Number.isFinite(w.endMinuteUtc) ||
+        w.startMinuteUtc < 0 ||
+        w.startMinuteUtc > 1440 ||
+        w.endMinuteUtc < 0 ||
+        w.endMinuteUtc > 1440
+      ) {
+        throw new BenchmarkScenarioValidationError(
+          'dhw.drawProfile windows must use start/end minute-of-day in [0, 1440]',
+          scenario.id,
+        );
+      }
+    }
+  }
 }

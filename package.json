@@ -18,7 +18,9 @@
     "dev": "turbo run dev --parallel",
     "benchmark": "pnpm --filter @hc/core benchmark",
     "benchmark:accept": "pnpm --filter @hc/core benchmark:accept",
-    "compare:golden": "pnpm --filter @hc/core compare:golden"
+    "compare:golden": "pnpm --filter @hc/core compare:golden",
+    "benchmark:mpc": "pnpm --filter @hc/core benchmark:mpc",
+    "benchmark:dhw": "pnpm --filter @hc/core benchmark:dhw"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.0",

@@ -1,5 +1,13 @@
 import express from 'express';
-import type { ComparisonReport } from '@hc/core';
+import type { BenchmarkEvaluationMetrics, ComparisonReport } from '@hc/core';
+import {
+  BENCHMARK_SCENARIOS,
+  buildEvaluationMetrics,
+  cloneRooms,
+  createBenchmarkComparisonEngine,
+  createBenchmarkMpcComparisonEngine,
+  validateScenario,
+} from '@hc/core';
 import type { PricePoint } from '@hc/forecast';
 import { nordPoolProvider } from '@hc/forecast';
 import {
@@ -245,6 +253,96 @@ router.get('/latest', async (_req, res) => {
     return;
   }
   res.json(lastReport);
+});
+
+/** Deterministic benchmark replay for dashboard (no live Nord Pool). */
+export type DemoComparisonPayload = {
+  report: ComparisonReport;
+  evaluation: {
+    naive: BenchmarkEvaluationMetrics;
+    smart: BenchmarkEvaluationMetrics;
+  };
+  demo: {
+    scenarioId: string;
+    description: string;
+    smartMode: 'heuristic' | 'mpc';
+    hasDhw: boolean;
+    tags?: string[];
+    horizonHours: number;
+    startTimeIso: string;
+  };
+};
+
+// GET /api/comparison/demo-scenarios
+router.get('/demo-scenarios', (_req, res) => {
+  res.json({
+    scenarios: BENCHMARK_SCENARIOS.map((s) => ({
+      id: s.id,
+      description: s.description,
+      horizonHours: s.horizonHours,
+      dtMinutes: s.dtMinutes,
+      tags: s.tags,
+      hasDhw: Boolean(s.dhw),
+    })),
+  });
+});
+
+// GET /api/comparison/demo-run?scenarioId=flat_price_day&smartMode=heuristic|mpc
+router.get('/demo-run', async (req, res) => {
+  const scenarioId = String(req.query['scenarioId'] ?? '');
+  const smartModeRaw = String(req.query['smartMode'] ?? 'heuristic').toLowerCase();
+  const smartMode: 'heuristic' | 'mpc' = smartModeRaw === 'mpc' ? 'mpc' : 'heuristic';
+
+  const scenario = BENCHMARK_SCENARIOS.find((s) => s.id === scenarioId);
+  if (!scenario) {
+    res.status(404).json({ error: `Unknown scenario: ${scenarioId}` });
+    return;
+  }
+
+  try {
+    validateScenario(scenario);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    res.status(400).json({ error: message });
+    return;
+  }
+
+  const engine =
+    smartMode === 'mpc'
+      ? createBenchmarkMpcComparisonEngine(scenario.configOverrides, scenario.dhw)
+      : createBenchmarkComparisonEngine(scenario.configOverrides, scenario.dhw);
+
+  const rooms = cloneRooms(scenario.rooms);
+  const report = await engine.runComparison(
+    rooms,
+    scenario.weatherForecast,
+    scenario.startTime,
+    scenario.horizonHours,
+    scenario.priceForecast,
+    scenario.dtMinutes,
+  );
+  report.locationLabel = `Benchmark · ${scenario.id} · ${smartMode === 'mpc' ? 'MPC (experimental)' : 'Heuristic smart'}`;
+
+  const evaluation = {
+    naive: buildEvaluationMetrics(scenario, report, 'naive', report.naive),
+    smart: buildEvaluationMetrics(scenario, report, 'smart', report.smart),
+  };
+
+  const payload: DemoComparisonPayload = {
+    report,
+    evaluation,
+    demo: {
+      scenarioId: scenario.id,
+      description: scenario.description,
+      smartMode,
+      hasDhw: Boolean(scenario.dhw),
+      tags: scenario.tags,
+      horizonHours: scenario.horizonHours,
+      startTimeIso: scenario.startTime.toISOString(),
+    },
+  };
+
+  res.json(payload);
 });
 
 export { router as comparisonRouter };

@@ -1,29 +1,26 @@
-import { useState, useMemo } from 'react';
-import {
-  LineChart, Line, XAxis, YAxis, Tooltip, Legend,
-  ReferenceLine, ReferenceArea, ResponsiveContainer,
-} from 'recharts';
-import type { ComparisonReport, SimTrackResult } from '@hc/core';
+import { useState, useMemo, type CSSProperties } from 'react';
+import type { ComparisonReport } from '@hc/core';
 import type { RoomId } from '@hc/shared';
 import { useHeatingStore } from '../store/useHeatingStore';
+import BenchmarkDemoView from './BenchmarkDemoView.js';
+import { fmtRuntime, fmtTime } from './efficiency/format.js';
+import { PumpEventLog } from './efficiency/PumpEventLog.js';
+import { RoomTempChart } from './efficiency/RoomTempChart.js';
+import {
+  BORDER,
+  DIM,
+  EXTRA_COST_C,
+  FONT,
+  MUTED,
+  NAIVE_C,
+  NOTICE_MUTED,
+  SMART_C,
+  SURFACE,
+  TAB_INACTIVE,
+  TEXT,
+} from './efficiency/theme.js';
 
-// ── Constants ────────────────────────────────────────────────────────────────
-
-const FONT = "'IBM Plex Mono', monospace";
-
-const BG       = '#07090f';
-const SURFACE  = '#0d1525';
-const BORDER   = '#1a2a4a';
-const DIM      = '#0f1a2e';
-const TEXT     = '#c8d8f0';
-const MUTED    = '#3a5a7a';
-const NAIVE_C  = '#ff6633';
-const SMART_C  = '#00ff88';
-const TAB_INACTIVE = '#4a6a7a';
-/** Muted notice (Nord Pool unavailable, etc.) */
-const NOTICE_MUTED = '#4a6a7a';
-const EXTRA_COST_C = '#ff4444';
-const API_URL  = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
 
 const DATE_INPUT_STYLE: React.CSSProperties = {
   background: '#080c12',
@@ -55,76 +52,6 @@ const ROOM_DEFAULTS: Record<RoomId, { target: number; min: number }> = {
   bathroom:    { target: 24, min: 20 },
   office:      { target: 21, min: 18 },
 };
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function toDate(v: Date | string): Date {
-  return v instanceof Date ? v : new Date(v);
-}
-
-function toHours(ms: number): number {
-  return Math.round((ms / 3_600_000) * 100) / 100;
-}
-
-function fmtRuntime(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return h > 0 ? `${h}h ${m}min` : `${m}min`;
-}
-
-function fmtTime(d: Date | string): string {
-  const dt = toDate(d);
-  return dt.toTimeString().slice(0, 5);
-}
-
-type PumpSpan = { x1: number; x2: number };
-
-function buildSpansFromTrajectory(
-  trajectory: SimTrackResult['roomTempTrajectory'],
-  startTime: Date,
-): PumpSpan[] {
-  const spans: PumpSpan[] = [];
-  let onAt: number | null = null;
-  for (const pt of trajectory) {
-    const h = toHours(toDate(pt.simTime).getTime() - startTime.getTime());
-    if (pt.pumpRunning && onAt === null) onAt = h;
-    if (!pt.pumpRunning && onAt !== null) {
-      spans.push({ x1: onAt, x2: h });
-      onAt = null;
-    }
-  }
-  if (onAt !== null && trajectory.length > 0) {
-    const last = trajectory[trajectory.length - 1];
-    spans.push({ x1: onAt, x2: toHours(toDate(last.simTime).getTime() - startTime.getTime()) });
-  }
-  return spans;
-}
-
-function buildChartData(
-  naive: SimTrackResult,
-  smart: SimTrackResult,
-  roomId: RoomId,
-  startTime: Date,
-): { hour: number; naive: number | null; smart: number | null }[] {
-  const naiveMap = new Map<number, number>();
-  for (const pt of naive.roomTempTrajectory) {
-    const h = toHours(toDate(pt.simTime).getTime() - startTime.getTime());
-    const v = pt.temps[roomId];
-    if (v !== undefined) naiveMap.set(h, v);
-  }
-  const smartMap = new Map<number, number>();
-  for (const pt of smart.roomTempTrajectory) {
-    const h = toHours(toDate(pt.simTime).getTime() - startTime.getTime());
-    const v = pt.temps[roomId];
-    if (v !== undefined) smartMap.set(h, v);
-  }
-  const hours = Array.from(new Set([...naiveMap.keys(), ...smartMap.keys()])).sort((a, b) => a - b);
-  return hours.map((h) => ({
-    hour: h,
-    naive: naiveMap.get(h) ?? null,
-    smart: smartMap.get(h) ?? null,
-  }));
-}
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -188,7 +115,7 @@ function MetricsGrid({ report }: { report: ComparisonReport }) {
 
   const saved = (v: number, unit: string, invert = false) => {
     const better = invert ? v <= 0 : v >= 0;
-    const sign = v > 0 ? '−' : v < 0 ? '+' : '=';
+    const sign = v > 0 ? '-' : v < 0 ? '+' : '=';
     const color = v === 0 ? MUTED : better ? SMART_C : '#ff4444';
     return (
       <span style={{ color, fontWeight: 600 }}>
@@ -241,10 +168,10 @@ function MetricsGrid({ report }: { report: ComparisonReport }) {
             </tr>
             <tr>
               <td style={{ padding: '8px 12px', color: MUTED, fontSize: 11, borderBottom: `1px solid ${DIM}` }}>Comfort miss</td>
-              {cell(naive.comfortViolationMinutes > 0 ? `${naive.comfortViolationMinutes} min` : '—')}
-              {cell(smart.comfortViolationMinutes > 0 ? `${smart.comfortViolationMinutes} min` : '—')}
+              {cell(naive.comfortViolationMinutes > 0 ? `${naive.comfortViolationMinutes} min` : 'None')}
+              {cell(smart.comfortViolationMinutes > 0 ? `${smart.comfortViolationMinutes} min` : 'None')}
               {cell(comfortDelta === 0
-                ? <span style={{ color: MUTED }}>—</span>
+                ? <span style={{ color: MUTED }}>None</span>
                 : saved(comfortDelta, 'min')
               )}
             </tr>
@@ -269,7 +196,7 @@ function MetricsGrid({ report }: { report: ComparisonReport }) {
           lineHeight: 1,
           color: savedPercent >= 0 ? SMART_C : '#ff4444',
         }}>
-          {savedPercent >= 0 ? '−' : '+'}{Math.abs(savedPercent).toFixed(1)}%
+          {savedPercent >= 0 ? '-' : '+'}{Math.abs(savedPercent).toFixed(1)}%
         </div>
         <div style={{ fontSize: 10, color: MUTED, marginTop: 4 }}>
           {savedKWh >= 0 ? 'saved' : 'extra'}
@@ -458,7 +385,7 @@ function CostAnalysisBlock({
           borderLeft: `3px solid ${BORDER}`,
         }}
       >
-        Nord Pool prices unavailable for this period — showing energy only
+        Nord Pool prices unavailable for this period; showing energy only.
       </div>
     );
   }
@@ -471,10 +398,10 @@ function CostAnalysisBlock({
     const better = eur >= 0;
     const color = eur === 0 ? MUTED : better ? SMART_C : EXTRA_COST_C;
     if (eur === 0) {
-      return <span style={{ color: MUTED }}>—</span>;
+      return <span style={{ color: MUTED }}>None</span>;
     }
     const abs = Math.abs(eur);
-    const sign = better ? '−' : '+';
+    const sign = better ? '-' : '+';
     return (
       <span style={{ color, fontWeight: 600 }}>
         {sign}€{abs.toFixed(2)}
@@ -486,10 +413,10 @@ function CostAnalysisBlock({
     const better = deltaC >= 0;
     const color = deltaC === 0 ? MUTED : better ? SMART_C : EXTRA_COST_C;
     if (deltaC === 0) {
-      return <span style={{ color: MUTED }}>—</span>;
+      return <span style={{ color: MUTED }}>None</span>;
     }
     const abs = Math.abs(deltaC);
-    const sign = better ? '−' : '+';
+    const sign = better ? '-' : '+';
     return (
       <span style={{ color, fontWeight: 600 }}>
         {sign}{abs.toFixed(1)} ¢
@@ -564,7 +491,7 @@ function CostAnalysisBlock({
               color: costBetter ? SMART_C : EXTRA_COST_C,
             }}
           >
-            {costBetter ? '−' : '+'}€{Math.abs(savedEur).toFixed(2)}
+            {costBetter ? '-' : '+'}€{Math.abs(savedEur).toFixed(2)}
           </div>
           <div
             style={{
@@ -577,144 +504,6 @@ function CostAnalysisBlock({
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function TempChart({
-  report,
-  roomId,
-  rooms,
-}: {
-  report: ComparisonReport;
-  roomId: RoomId;
-  rooms: { id: RoomId; targetTempC: number; minTempC: number }[];
-}) {
-  const startTime = useMemo(() => {
-    const first = report.naive.roomTempTrajectory[0]?.simTime;
-    if (first !== undefined) return toDate(first);
-    return toDate(report.generatedAt);
-  }, [report]);
-
-  const found = rooms.find((r) => r.id === roomId);
-  const roomConfig = found ?? { targetTempC: ROOM_DEFAULTS[roomId].target, minTempC: ROOM_DEFAULTS[roomId].min };
-
-  const data = useMemo(
-    () => buildChartData(report.naive, report.smart, roomId, startTime),
-    [report, roomId, startTime],
-  );
-
-  const naiveSpans = useMemo(
-    () => buildSpansFromTrajectory(report.naive.roomTempTrajectory, startTime),
-    [report.naive.roomTempTrajectory, startTime],
-  );
-  const smartSpans = useMemo(
-    () => buildSpansFromTrajectory(report.smart.roomTempTrajectory, startTime),
-    [report.smart.roomTempTrajectory, startTime],
-  );
-
-  const { target, min } = { target: roomConfig.targetTempC, min: roomConfig.minTempC };
-  const allTemps = data.flatMap((d) => [d.naive, d.smart]).filter((v): v is number => v !== null);
-  const yMin = allTemps.length ? Math.floor(Math.min(...allTemps, min) - 2) : min - 2;
-  const yMax = allTemps.length ? Math.ceil(Math.max(...allTemps, target) + 3) : target + 3;
-
-  return (
-    <ResponsiveContainer width="100%" height={220}>
-      <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
-        <XAxis
-          dataKey="hour"
-          type="number"
-          domain={[0, report.horizonHours]}
-          ticks={Array.from({ length: Math.floor(report.horizonHours / 4) + 1 }, (_, i) => i * 4)}
-          tickFormatter={(v: number) => `${v}h`}
-          tick={{ fill: MUTED, fontSize: 10, fontFamily: FONT }}
-          stroke={BORDER}
-        />
-        <YAxis
-          domain={[yMin, yMax]}
-          tickFormatter={(v: number) => `${v}°`}
-          tick={{ fill: MUTED, fontSize: 10, fontFamily: FONT }}
-          stroke={BORDER}
-        />
-        <Tooltip
-          contentStyle={{
-            background: SURFACE,
-            border: `1px solid ${BORDER}`,
-            fontFamily: FONT,
-            fontSize: 11,
-            color: TEXT,
-          }}
-          labelFormatter={(v: number) => `+${v}h`}
-          formatter={(value: number, name: string) => [`${value.toFixed(1)}°C`, name]}
-        />
-        <Legend
-          wrapperStyle={{ fontSize: 10, fontFamily: FONT, paddingTop: 4 }}
-        />
-
-        {/* Pump ON reference areas */}
-        {naiveSpans.map((s, i) => (
-          <ReferenceArea key={`n${i}`} x1={s.x1} x2={s.x2} fill="#ff663311" stroke="none" />
-        ))}
-        {smartSpans.map((s, i) => (
-          <ReferenceArea key={`s${i}`} x1={s.x1} x2={s.x2} fill="#00ff8811" stroke="none" />
-        ))}
-
-        <ReferenceLine y={target} stroke="#ffffff44" strokeDasharray="3 3" label={{ value: 'target', fill: '#ffffff44', fontSize: 9, fontFamily: FONT }} />
-        <ReferenceLine y={min} stroke="#ff336644" strokeDasharray="2 4" label={{ value: 'min', fill: '#ff336644', fontSize: 9, fontFamily: FONT }} />
-
-        <Line dataKey="naive" name="Naive (Salus)" stroke={NAIVE_C} strokeDasharray="5 3" strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
-        <Line dataKey="smart" name="Smart (Forecast)" stroke={SMART_C} strokeWidth={2} dot={false} isAnimationActive={false} connectNulls />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-function DecisionLog({ smart }: { smart: SimTrackResult }) {
-  const ACTION_COLOR: Record<string, string> = {
-    START: '#00d4ff',
-    STOP: '#ff9900',
-    HOLD: '#444466',
-  };
-
-  return (
-    <div style={{ maxHeight: 200, overflowY: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: FONT, fontSize: 11 }}>
-        <thead style={{ position: 'sticky', top: 0, background: SURFACE }}>
-          <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
-            {['TIME', 'ACTION', 'REASON', 'EXPLANATION'].map((h) => (
-              <th key={h} style={{ padding: '6px 10px', textAlign: 'left', color: MUTED, fontWeight: 700, letterSpacing: '0.08em' }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {smart.pumpEvents.length === 0 && (
-            <tr>
-              <td colSpan={4} style={{ padding: '16px 10px', color: MUTED, textAlign: 'center' }}>No pump events in this run.</td>
-            </tr>
-          )}
-          {smart.pumpEvents.map((ev, i) => (
-            <tr key={i} style={{ borderBottom: `1px solid ${DIM}` }}>
-              <td style={{ padding: '6px 10px', color: MUTED }}>{fmtTime(ev.simTime)}</td>
-              <td style={{ padding: '6px 10px' }}>
-                <span style={{
-                  display: 'inline-block',
-                  padding: '2px 7px',
-                  borderRadius: 3,
-                  background: `${ACTION_COLOR[ev.action] ?? '#444'}22`,
-                  color: ACTION_COLOR[ev.action] ?? '#aaa',
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  fontSize: 10,
-                }}>
-                  {ev.action}
-                </span>
-              </td>
-              <td style={{ padding: '6px 10px', color: TEXT }}>{ev.reason}</td>
-              <td style={{ padding: '6px 10px', color: MUTED }}>{ev.explanation || '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -732,10 +521,10 @@ function ModeToggle({
   mode,
   setMode,
 }: {
-  mode: 'live' | 'historical';
-  setMode: (m: 'live' | 'historical') => void;
+  mode: 'live' | 'historical' | 'benchmark';
+  setMode: (m: 'live' | 'historical' | 'benchmark') => void;
 }) {
-  const tab = (key: 'live' | 'historical', label: string) => (
+  const tab = (key: 'live' | 'historical' | 'benchmark', label: string) => (
     <button
       type="button"
       onClick={() => setMode(key)}
@@ -757,9 +546,10 @@ function ModeToggle({
     </button>
   );
   return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'stretch', borderBottom: `1px solid ${BORDER}` }}>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'stretch', flexWrap: 'wrap', borderBottom: `1px solid ${BORDER}` }}>
       {tab('live', 'LIVE FORECAST')}
       {tab('historical', 'HISTORICAL')}
+      {tab('benchmark', 'BENCHMARK DEMO')}
     </div>
   );
 }
@@ -843,7 +633,7 @@ function HistoricalControls({
             cursor: loading ? 'not-allowed' : 'pointer',
           }}
         >
-          {loading ? 'RUNNING…' : 'RUN HISTORICAL'}
+          {loading ? 'RUNNING...' : 'RUN HISTORICAL'}
         </button>
       </div>
     </div>
@@ -902,7 +692,7 @@ function HorizonSelector({
           marginLeft: 4,
         }}
       >
-        {loading ? 'RUNNING…' : 'RUN ANALYSIS'}
+        {loading ? 'RUNNING...' : 'RUN ANALYSIS'}
       </button>
     </div>
   );
@@ -914,12 +704,19 @@ export default function EfficiencyPanel() {
   const report = useHeatingStore((s) => s.lastComparison);
   const snapshotRooms = useHeatingStore((s) => s.snapshot?.rooms ?? []);
   const setComparison = useHeatingStore((s) => s.setComparison);
+  const clearDemoContext = useHeatingStore((s) => s.clearDemoContext);
+  const comparisonDemo = useHeatingStore((s) => s.comparisonDemo);
   const [activeRoom, setActiveRoom] = useState<RoomId>('living_room');
-  const [mode, setMode] = useState<'live' | 'historical'>('live');
+  const [mode, setMode] = useState<'live' | 'historical' | 'benchmark'>('live');
   const [horizon, setHorizon] = useState(48);
   const [startDate, setStartDate] = useState('2026-01-15');
   const [endDate, setEndDate] = useState('2026-01-22');
   const [loading, setLoading] = useState(false);
+
+  const setModeSafe = (m: 'live' | 'historical' | 'benchmark') => {
+    if (m !== 'benchmark' && comparisonDemo) clearDemoContext();
+    setMode(m);
+  };
 
   const runAnalysis = async () => {
     setLoading(true);
@@ -937,9 +734,13 @@ export default function EfficiencyPanel() {
   const handleRunHistorical = async () => {
     setLoading(true);
     try {
-      await fetch(
+      const res = await fetch(
         `${API_URL}/api/comparison/run-historical?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
       );
+      if (res.ok) {
+        const r = await res.json() as ComparisonReport;
+        setComparison(r);
+      }
     } finally {
       setLoading(false);
     }
@@ -954,24 +755,37 @@ export default function EfficiencyPanel() {
     [snapshotRooms],
   );
 
-  if (!report) {
-    return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 20,
-        padding: 64,
-        color: MUTED,
-        fontFamily: FONT,
-        maxWidth: 560,
-        margin: '0 auto',
-      }}>
-        <div style={{ fontSize: 14, letterSpacing: '0.15em', color: '#2a4a6a' }}>ANALYSIS PENDING</div>
-        <div style={{ width: '100%' }}>
-          <ModeToggle mode={mode} setMode={setMode} />
-          <div style={{ marginTop: 16 }}>
+  const shellStyle: CSSProperties = {
+    padding: mode === 'benchmark' ? '12px 0 0' : '20px 24px',
+    maxWidth: mode === 'benchmark' ? 1200 : 1120,
+    margin: '0 auto',
+    fontFamily: FONT,
+    color: TEXT,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: mode === 'benchmark' ? 0 : 24,
+  };
+
+  return (
+    <div style={shellStyle}>
+      <div style={{ marginBottom: mode === 'benchmark' ? 8 : 12, maxWidth: 560 }}>
+        <ModeToggle mode={mode} setMode={setModeSafe} />
+      </div>
+
+      {mode === 'benchmark' && <BenchmarkDemoView />}
+
+      {mode !== 'benchmark' && !report && (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 20,
+          padding: 48,
+          color: MUTED,
+        }}>
+          <div style={{ fontSize: 14, letterSpacing: '0.15em', color: '#2a4a6a' }}>ANALYSIS PENDING</div>
+          <div style={{ width: '100%', maxWidth: 480 }}>
             {mode === 'live' ? (
               <HorizonSelector
                 horizon={horizon}
@@ -991,102 +805,85 @@ export default function EfficiencyPanel() {
             )}
           </div>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div style={{
-      padding: '20px 24px',
-      maxWidth: 1120,
-      margin: '0 auto',
-      fontFamily: FONT,
-      color: TEXT,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 24,
-    }}>
-      {/* Section 1 — Mode + header + controls */}
-      <div>
-        <div style={{ marginBottom: 12, maxWidth: 360 }}>
-          <ModeToggle mode={mode} setMode={setMode} />
-        </div>
-        <HeaderBar report={report} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-          {mode === 'live' ? (
-            <HorizonSelector
-              horizon={horizon}
-              setHorizon={setHorizon}
-              loading={loading}
-              onRun={() => void runAnalysis()}
-            />
-          ) : (
-            <HistoricalControls
-              startDate={startDate}
-              endDate={endDate}
-              setStartDate={setStartDate}
-              setEndDate={setEndDate}
-              loading={loading}
-              onRunHistorical={() => void handleRunHistorical()}
-            />
-          )}
-        </div>
-      </div>
+      {mode !== 'benchmark' && report && (
+        <>
+          <div>
+            <HeaderBar report={report} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+              {mode === 'live' ? (
+                <HorizonSelector
+                  horizon={horizon}
+                  setHorizon={setHorizon}
+                  loading={loading}
+                  onRun={() => void runAnalysis()}
+                />
+              ) : (
+                <HistoricalControls
+                  startDate={startDate}
+                  endDate={endDate}
+                  setStartDate={setStartDate}
+                  setEndDate={setEndDate}
+                  loading={loading}
+                  onRunHistorical={() => void handleRunHistorical()}
+                />
+              )}
+            </div>
+          </div>
 
-      {/* Section 2 — Metrics */}
-      <section>
-        <SectionLabel>Summary</SectionLabel>
-        <MetricsGrid report={report} />
-        <CostAnalysisBlock report={report} mode={mode} selectedHorizon={horizon} />
-      </section>
+          <section>
+            <SectionLabel>Summary</SectionLabel>
+            <MetricsGrid report={report} />
+            <CostAnalysisBlock report={report} mode={mode} selectedHorizon={horizon} />
+          </section>
 
-      {/* Section 3 — Temperature chart */}
-      <section>
-        <SectionLabel>Room temperature trajectories</SectionLabel>
+          <section>
+            <SectionLabel>Room temperature trajectories</SectionLabel>
 
-        {/* Room tabs */}
-        <div style={{ display: 'flex', gap: 2, marginBottom: 12 }}>
-          {ROOM_IDS.map((id) => (
-            <button
-              key={id}
-              onClick={() => setActiveRoom(id)}
-              style={{
-                padding: '4px 12px',
-                borderRadius: 4,
-                border: `1px solid ${activeRoom === id ? SMART_C : BORDER}`,
-                background: activeRoom === id ? `${SMART_C}12` : 'transparent',
-                color: activeRoom === id ? SMART_C : MUTED,
-                fontFamily: FONT,
-                fontSize: 10,
-                fontWeight: activeRoom === id ? 700 : 400,
-                letterSpacing: '0.08em',
-                cursor: 'pointer',
-                transition: 'all 0.12s',
-              }}
-            >
-              {ROOM_LABELS[id]}
-            </button>
-          ))}
-        </div>
+            <div style={{ display: 'flex', gap: 2, marginBottom: 12 }}>
+              {ROOM_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveRoom(id)}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: 4,
+                    border: `1px solid ${activeRoom === id ? SMART_C : BORDER}`,
+                    background: activeRoom === id ? `${SMART_C}12` : 'transparent',
+                    color: activeRoom === id ? SMART_C : MUTED,
+                    fontFamily: FONT,
+                    fontSize: 10,
+                    fontWeight: activeRoom === id ? 700 : 400,
+                    letterSpacing: '0.08em',
+                    cursor: 'pointer',
+                    transition: 'all 0.12s',
+                  }}
+                >
+                  {ROOM_LABELS[id]}
+                </button>
+              ))}
+            </div>
 
-        {/* Legend */}
-        <div style={{ display: 'flex', gap: 14, fontSize: 10, color: MUTED, marginBottom: 6, flexWrap: 'wrap' }}>
-          <span style={{ color: NAIVE_C }}>── ─ Naive (Salus)</span>
-          <span style={{ color: SMART_C }}>─── Smart (Forecast)</span>
-          <span style={{ color: '#ffffff44' }}>╌╌ target</span>
-          <span style={{ color: '#ff336688' }}>┄┄ min</span>
-          <span style={{ background: '#ff663311', border: '1px solid #ff663330', padding: '0 5px', borderRadius: 2 }}>naive pump on</span>
-          <span style={{ background: '#00ff8811', border: '1px solid #00ff8830', padding: '0 5px', borderRadius: 2 }}>smart pump on</span>
-        </div>
+            <div style={{ display: 'flex', gap: 14, fontSize: 10, color: MUTED, marginBottom: 6, flexWrap: 'wrap' }}>
+              <span style={{ color: NAIVE_C }}>── ─ Naive (Salus)</span>
+              <span style={{ color: SMART_C }}>─── Smart (Forecast)</span>
+              <span style={{ color: '#ffffff44' }}>╌╌ target</span>
+              <span style={{ color: '#ff336688' }}>┄┄ min</span>
+              <span style={{ background: '#ff663311', border: '1px solid #ff663330', padding: '0 5px', borderRadius: 2 }}>naive pump on</span>
+              <span style={{ background: '#00ff8811', border: '1px solid #00ff8830', padding: '0 5px', borderRadius: 2 }}>smart pump on</span>
+            </div>
 
-        <TempChart report={report} roomId={activeRoom} rooms={roomConfigs} />
-      </section>
+            <RoomTempChart report={report} roomId={activeRoom} rooms={roomConfigs} />
+          </section>
 
-      {/* Section 4 — Decision log */}
-      <section>
-        <SectionLabel>Smart controller pump events</SectionLabel>
-        <DecisionLog smart={report.smart} />
-      </section>
+          <section>
+            <SectionLabel>Smart controller pump events</SectionLabel>
+            <PumpEventLog smart={report.smart} />
+          </section>
+        </>
+      )}
     </div>
   );
 }

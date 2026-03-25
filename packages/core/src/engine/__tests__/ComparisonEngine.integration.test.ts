@@ -7,6 +7,7 @@ process.env.TZ = 'UTC';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import type { PricePoint } from '@hc/forecast';
 import type { Room, WeatherPoint, OccupancySlot } from '@hc/shared';
+import { createDefaultBaselinePolicy, createDefaultSmartPolicy } from '../../control/defaultPolicies.js';
 import { ComparisonEngine } from '../ComparisonEngine.js';
 import { ThermalModel } from '../ThermalModel.js';
 import { HeatPumpModel, type HeatPumpConfig } from '../HeatPumpModel.js';
@@ -237,9 +238,13 @@ function createEngine(): ComparisonEngine {
     minOffTimeMinutes: 5,
     nightSetback: { enabled: false, startHour: 23, endHour: 6, offsetC: 2, warmupMinutes: 90 },
   });
-  return new ComparisonEngine(thermalModel, heatPumpModel, naiveController, forecastAware, {
-    locationLabel: 'Test / UTC',
-  });
+  return new ComparisonEngine(
+    thermalModel,
+    heatPumpModel,
+    createDefaultBaselinePolicy(naiveController),
+    createDefaultSmartPolicy(forecastAware),
+    { locationLabel: 'Test / UTC' },
+  );
 }
 
 const MOCK_FORECAST: WeatherPoint[] = buildMockForecast();

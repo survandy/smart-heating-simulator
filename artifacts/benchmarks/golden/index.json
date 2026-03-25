@@ -1,5 +1,5 @@
 {
-  "generatedAtIso": "2026-03-24T18:37:33.542Z",
+  "generatedAtIso": "2026-03-25T12:06:51.834Z",
   "scenarios": [
     {
       "artifact": "artifacts/benchmarks/current/cold_stable_week.json",
@@ -12,10 +12,10 @@
         "totalCostEur": 11.62876
       },
       "smart": {
-        "avgPaidPriceEurKWh": 0.09772,
+        "avgPaidPriceEurKWh": 0.113079,
         "comfortViolationMinutes": 0,
-        "energyConsumedKWh": 86.600985,
-        "totalCostEur": 8.46266
+        "energyConsumedKWh": 85.714286,
+        "totalCostEur": 9.692512
       }
     },
     {
@@ -29,10 +29,10 @@
         "totalCostEur": 3.307747
       },
       "smart": {
-        "avgPaidPriceEurKWh": 0.084794,
+        "avgPaidPriceEurKWh": 0.091962,
         "comfortViolationMinutes": 0,
-        "energyConsumedKWh": 28.918919,
-        "totalCostEur": 2.452162
+        "energyConsumedKWh": 28.378378,
+        "totalCostEur": 2.60973
       }
     },
     {

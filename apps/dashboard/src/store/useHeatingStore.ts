@@ -1,10 +1,20 @@
 import { create } from 'zustand';
 import type { SimulationSnapshot, DecisionFrame, Room, RoomId } from '@hc/shared';
-import type { ComparisonReport } from '@hc/core';
+import type { BenchmarkEvaluationMetrics, ComparisonReport } from '@hc/core';
 
 const MAX_DECISIONS = 200;
 
 type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+
+export type ComparisonDemoMeta = {
+  scenarioId: string;
+  description: string;
+  smartMode: 'heuristic' | 'mpc';
+  hasDhw: boolean;
+  tags?: string[];
+  horizonHours: number;
+  startTimeIso: string;
+};
 
 type HeatingState = {
   snapshot: SimulationSnapshot | null;
@@ -12,6 +22,12 @@ type HeatingState = {
   connectionStatus: ConnectionStatus;
   manualOverrideActive: boolean;
   lastComparison: ComparisonReport | null;
+  /** Populated for benchmark demo runs only (split metrics for UI). */
+  comparisonEvaluation: {
+    naive: BenchmarkEvaluationMetrics;
+    smart: BenchmarkEvaluationMetrics;
+  } | null;
+  comparisonDemo: ComparisonDemoMeta | null;
 };
 
 type HeatingActions = {
@@ -19,7 +35,14 @@ type HeatingActions = {
   addDecision: (d: DecisionFrame) => void;
   setConnectionStatus: (s: ConnectionStatus) => void;
   setManualOverride: (active: boolean) => void;
+  /** Live / historical API — clears benchmark demo context. */
   setComparison: (r: ComparisonReport) => void;
+  setDemoComparison: (p: {
+    report: ComparisonReport;
+    evaluation: { naive: BenchmarkEvaluationMetrics; smart: BenchmarkEvaluationMetrics };
+    demo: ComparisonDemoMeta;
+  }) => void;
+  clearDemoContext: () => void;
 };
 
 type HeatingSelectors = {
@@ -37,6 +60,8 @@ export const useHeatingStore = create<HeatingStore>()((set, get) => ({
   connectionStatus: 'connecting',
   manualOverrideActive: false,
   lastComparison: null,
+  comparisonEvaluation: null,
+  comparisonDemo: null,
 
   // ── Actions ───────────────────────────────────────────────────────────────
   setSnapshot: (s) => set({ snapshot: s }),
@@ -51,7 +76,26 @@ export const useHeatingStore = create<HeatingStore>()((set, get) => ({
 
   setManualOverride: (active) => set({ manualOverrideActive: active }),
 
-  setComparison: (r) => set({ lastComparison: r }),
+  setComparison: (r) =>
+    set({
+      lastComparison: r,
+      comparisonEvaluation: null,
+      comparisonDemo: null,
+    }),
+
+  setDemoComparison: (p) =>
+    set({
+      lastComparison: p.report,
+      comparisonEvaluation: p.evaluation,
+      comparisonDemo: p.demo,
+    }),
+
+  clearDemoContext: () =>
+    set({
+      lastComparison: null,
+      comparisonEvaluation: null,
+      comparisonDemo: null,
+    }),
 
   // ── Selectors ─────────────────────────────────────────────────────────────
   getRoomById: (id) => get().snapshot?.rooms.find((r) => r.id === id),

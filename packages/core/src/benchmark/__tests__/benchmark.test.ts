@@ -7,7 +7,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { stableStringify } from '../stableJson.js';
 import { runAllBenchmarks, runBenchmarkScenario } from '../runner.js';
-import { scenarioFlatPriceDay } from '../scenarios/index.js';
+import {
+  scenarioCheapNightDhwDay,
+  scenarioColdWeekWithDhw,
+  scenarioFlatPriceDay,
+  scenarioFlatPriceDhwDay,
+  scenarioVolatilePriceDayWithDhw,
+} from '../scenarios/index.js';
 import type { BenchmarkScenario } from '../types.js';
 import { BenchmarkScenarioValidationError, validateScenario } from '../validateScenario.js';
 import { createBenchmarkComparisonEngine } from '../engineFactory.js';
@@ -25,6 +31,17 @@ describe('validateScenario', () => {
       priceForecast: scenarioFlatPriceDay.priceForecast.slice(0, 5),
     };
     expect(() => validateScenario(bad)).toThrow(BenchmarkScenarioValidationError);
+  });
+
+  it('accepts new DHW benchmark scenarios', () => {
+    for (const s of [
+      scenarioFlatPriceDhwDay,
+      scenarioCheapNightDhwDay,
+      scenarioColdWeekWithDhw,
+      scenarioVolatilePriceDayWithDhw,
+    ]) {
+      expect(() => validateScenario(s)).not.toThrow();
+    }
   });
 });
 
@@ -60,5 +77,25 @@ describe('benchmark runner', () => {
     const a = await runBenchmarkScenario(scenarioFlatPriceDay, engine);
     const b = await runBenchmarkScenario(scenarioFlatPriceDay, engine);
     expect(stableStringify(a.metrics)).toBe(stableStringify(b.metrics));
+  });
+
+  it('includes DHW metrics when scenario.dhw is set', async () => {
+    const engine = createBenchmarkComparisonEngine(
+      scenarioVolatilePriceDayWithDhw.configOverrides,
+      scenarioVolatilePriceDayWithDhw.dhw,
+    );
+    const r = await runBenchmarkScenario(scenarioVolatilePriceDayWithDhw, engine);
+    for (const policy of ['naive', 'smart'] as const) {
+      const m = r.metrics[policy];
+      expect(m.dhwComfortViolationMinutes).toBeDefined();
+      expect(m.dhwHeatingRuntimeMinutes).toBeDefined();
+      expect(m.dhwEnergyConsumedKWh).toBeDefined();
+      expect(m.dhwHeatingExpensiveHourKWh).toBeDefined();
+      expect(m.dhwTempEndC).toBeDefined();
+      expect(m.dhwEnergyConsumedKWh).toBeGreaterThanOrEqual(0);
+      expect(m.dhwTotalCostEur).toBeDefined();
+      expect(m.dhwDeferredDueToCheapWindowCount).toBeDefined();
+      expect(m.dhwForcedDueToLowReserveCount).toBeDefined();
+    }
   });
 });

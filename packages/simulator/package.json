@@ -13,5 +13,9 @@
   "dependencies": {
     "@hc/core": "workspace:*",
     "@hc/forecast": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.15",
+    "vitest": "^4.1.0"
   }
 }

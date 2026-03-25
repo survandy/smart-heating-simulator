@@ -6,13 +6,14 @@
  * - {@link MOCK_FORECAST}: uniform ~−6 °C + midday solar (mean January; UA sum ≈56 W/K in `rooms.yaml`).
  * - {@link MOCK_PRICES}: slightly steeper cheap vs peak €/kWh so weighted avg price favors smart.
  * - {@link INITIAL_ROOMS}: same geometry/UA as `config/rooms.yaml`; start temps slightly below YAML `initialTempC` for A/B load.
- * - `ComparisonEngine` is constructed with `NaiveController` + `ForecastAwareController` only (no `DecisionEngine`).
+ * - `ComparisonEngine` is wired with `createDefaultBaselinePolicy` / `createDefaultSmartPolicy` over legacy controllers.
  */
 process.env.TZ = 'Europe/Tallinn';
 
 import { describe, test, expect, beforeEach, beforeAll, vi } from 'vitest';
 import type { PricePoint } from '@hc/forecast';
 import type { Room, WeatherPoint, OccupancySlot } from '@hc/shared';
+import { createDefaultBaselinePolicy, createDefaultSmartPolicy } from '../../control/defaultPolicies.js';
 import { ComparisonEngine } from '../ComparisonEngine.js';
 import { ThermalModel } from '../ThermalModel.js';
 import { HeatPumpModel, type HeatPumpConfig } from '../HeatPumpModel.js';
@@ -264,9 +265,13 @@ describe('ComparisonEngine integration', () => {
       minOffTimeMinutes: 5,
       nightSetback: { enabled: false, startHour: 23, endHour: 6, offsetC: 2, warmupMinutes: 90 },
     });
-    engine = new ComparisonEngine(thermalModel, heatPumpModel, naiveController, forecastAwareController, {
-      locationLabel: 'Tallinn (test)',
-    });
+    engine = new ComparisonEngine(
+      thermalModel,
+      heatPumpModel,
+      createDefaultBaselinePolicy(naiveController),
+      createDefaultSmartPolicy(forecastAwareController),
+      { locationLabel: 'Tallinn (test)' },
+    );
   });
 
   function cloneRooms(): Room[] {

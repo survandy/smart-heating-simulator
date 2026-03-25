@@ -1,5 +1,7 @@
 import type { PricePoint } from '@hc/forecast';
 import type { BenchmarkScenario } from '../types.js';
+import { defaultBenchmarkDhwDrawProfile } from '../../dhw/dhwDrawProfile.js';
+import type { DhwTankConfig } from '../../dhw/types.js';
 import { BENCHMARK_BASE_ROOMS, hourlyWeatherSeries, hourUtcFromStart } from './fixtures.js';
 
 const DT = 15;
@@ -24,6 +26,8 @@ function hourlyPrices(start: Date, hours: number, eurPerKwh: (h: number) => numb
 const WEEK_START = new Date(Date.UTC(2026, 0, 5, 0, 0, 0, 0));
 const DAY_VOLATILE_START = new Date(Date.UTC(2026, 0, 13, 0, 0, 0, 0));
 const DAY_FLAT_START = new Date(Date.UTC(2026, 0, 14, 0, 0, 0, 0));
+/** Night/off-peak cheap slots vs expensive daytime (DHW load-shifting). */
+const DAY_CHEAP_NIGHT_START = new Date(Date.UTC(2026, 0, 16, 0, 0, 0, 0));
 const SHOULDER_START = new Date(Date.UTC(2026, 2, 15, 0, 0, 0, 0));
 
 const H_WEEK = 168;
@@ -151,6 +155,88 @@ export const scenarioFlatPriceDay: BenchmarkScenario = {
   tags: ['day', 'flat-prices'],
 };
 
+/** Default DHW tank for benchmark scenarios (≈200 L lumped, resistive element). */
+export const BENCHMARK_DEFAULT_DHW_TANK: DhwTankConfig = {
+  minTempC: 42,
+  targetTempC: 50,
+  maxTempC: 58,
+  heatingPowerKW: 2,
+  thermalMassKJperC: 840,
+  coldWaterTempC: 10,
+  standbyLossCPerHour: 0.45,
+};
+
+/** Same weather/prices as {@link scenarioVolatilePriceDay} plus DHW (naive thermostat vs price-aware heuristic). */
+export const scenarioVolatilePriceDayWithDhw: BenchmarkScenario = {
+  ...scenarioVolatilePriceDay,
+  id: 'volatile_price_dhw_day',
+  description:
+    '24h mild weather; volatile prices; DHW tank with morning/evening draw (naive vs smart DHW)',
+  dhw: {
+    tank: BENCHMARK_DEFAULT_DHW_TANK,
+    drawProfile: defaultBenchmarkDhwDrawProfile(),
+    initialTempC: 48,
+  },
+  tags: [...(scenarioVolatilePriceDay.tags ?? []), 'dhw'],
+};
+
+/** Flat tariff (no quartile spread) + DHW — heuristic cannot price-shift; sanity baseline. */
+export const scenarioFlatPriceDhwDay: BenchmarkScenario = {
+  ...scenarioFlatPriceDay,
+  id: 'flat_price_dhw_day',
+  description: '24h flat €/kWh; mild weather; DHW with morning/evening draw',
+  dhw: {
+    tank: BENCHMARK_DEFAULT_DHW_TANK,
+    drawProfile: defaultBenchmarkDhwDrawProfile(),
+    initialTempC: 48,
+  },
+  tags: [...(scenarioFlatPriceDay.tags ?? []), 'dhw'],
+};
+
+/** Cheap nights / expensive day — strong incentive to preheat DHW off-peak. */
+export const scenarioCheapNightDhwDay: BenchmarkScenario = {
+  id: 'cheap_night_dhw_day',
+  description:
+    '24h mild weather; cheap 00–06 & 21–24h, expensive morning/evening peaks; DHW draw profile',
+  dtMinutes: DT,
+  horizonHours: H_DAY,
+  startTime: DAY_CHEAP_NIGHT_START,
+  rooms: cloneRooms(),
+  weatherForecast: hourlyWeatherSeries(DAY_CHEAP_NIGHT_START, H_DAY + 1, (h) => ({
+    outdoorTempC: 2,
+    solarIrradianceWm2: h >= 11 && h <= 15 ? 140 : 0,
+    cloudCoverPercent: 70,
+  })),
+  priceForecast: hourlyPrices(DAY_CHEAP_NIGHT_START, H_DAY, (h) => {
+    const hod = h % 24;
+    if (hod < 6 || hod >= 21) return 0.036;
+    if (hod < 10) return 0.27;
+    if (hod < 17) return 0.088;
+    if (hod < 21) return 0.29;
+    return 0.088;
+  }),
+  dhw: {
+    tank: BENCHMARK_DEFAULT_DHW_TANK,
+    drawProfile: defaultBenchmarkDhwDrawProfile(),
+    initialTempC: 47,
+  },
+  tags: ['day', 'dhw', 'cheap-night'],
+};
+
+/** Cold winter week + same DHW attachment (draw windows repeat daily UTC). */
+export const scenarioColdWeekWithDhw: BenchmarkScenario = {
+  ...scenarioColdStableWeek,
+  id: 'cold_week_with_dhw',
+  description:
+    'January cold week (~−14°C); diurnal DHW draws; volatile weekday prices + DHW',
+  dhw: {
+    tank: BENCHMARK_DEFAULT_DHW_TANK,
+    drawProfile: defaultBenchmarkDhwDrawProfile(),
+    initialTempC: 46,
+  },
+  tags: [...(scenarioColdStableWeek.tags ?? []), 'dhw'],
+};
+
 /** All registered benchmark scenarios (deterministic order). */
 export const BENCHMARK_SCENARIOS: BenchmarkScenario[] = [
   scenarioColdStableWeek,
@@ -158,6 +244,10 @@ export const BENCHMARK_SCENARIOS: BenchmarkScenario[] = [
   scenarioSolarShoulderWeek,
   scenarioVolatilePriceDay,
   scenarioFlatPriceDay,
+  scenarioVolatilePriceDayWithDhw,
+  scenarioFlatPriceDhwDay,
+  scenarioCheapNightDhwDay,
+  scenarioColdWeekWithDhw,
 ];
 
 export function loadBenchmarkScenarios(): BenchmarkScenario[] {

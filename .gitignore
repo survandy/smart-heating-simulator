@@ -39,6 +39,10 @@ coverage/
 # benchmark artifacts
 artifacts/benchmarks/current/**
 artifacts/benchmarks/diff/**
+artifacts/benchmarks/mpc-diff/**
+artifacts/benchmarks/dhw-diff/**
 
 !artifacts/benchmarks/current/.gitkeep
 !artifacts/benchmarks/diff/.gitkeep
+!artifacts/benchmarks/mpc-diff/.gitkeep
+!artifacts/benchmarks/dhw-diff/.gitkeep

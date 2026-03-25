@@ -3,6 +3,7 @@ import { NordPoolProvider, nordPoolProvider } from '@hc/forecast';
 import type {
   ComparisonReport,
   ComparisonSimTrackResult,
+  DhwStepDiagnostics,
   Room,
   RoomId,
   HeatPumpState,
@@ -11,8 +12,14 @@ import type {
 } from '@hc/shared';
 import type { ThermalModel } from './ThermalModel.js';
 import type { HeatPumpModel } from './HeatPumpModel.js';
-import type { NaiveController } from './NaiveController.js';
-import type { ForecastAwareController } from './ForecastAwareController.js';
+import type { ControlDecision, HeatingControlPolicy } from '../control/types.js';
+import { estimateThermalBattery, mergeThermalBatteryIntoDiagnostics } from '../thermal/thermalBattery.js';
+import { filterForecastFromSimTime, weatherPointTimeMs } from '../time/simulationTime.js';
+import type { DhwScenarioAttachment } from '../dhw/types.js';
+import { decideNaiveDhw } from '../dhw/naiveDhwDecision.js';
+import { decidePriceAwareDhw } from '../dhw/priceAwareDhwHeuristic.js';
+import { drawCoolingAtMinute } from '../dhw/dhwDrawProfile.js';
+import { stepDhwTank } from '../dhw/DhwTankModel.js';
 
 /** Naive / Salus comparison track: fixed flow, COP from cop table at this flow (°C). */
 const COMPARISON_NAIVE_FLOW_TEMP_C = 40;
@@ -23,15 +30,39 @@ export class ComparisonEngine {
   constructor(
     private readonly thermalModel: ThermalModel,
     private readonly heatPumpModel: HeatPumpModel,
-    private readonly naiveController: NaiveController,
-    private readonly forecastAwareController: ForecastAwareController,
-    private readonly config: { locationLabel: string },
+    private readonly baselinePolicy: HeatingControlPolicy,
+    private readonly smartPolicy: HeatingControlPolicy,
+    private readonly config: { locationLabel: string; dhw?: DhwScenarioAttachment },
   ) {}
 
   // ── Private helpers ─────────────────────────────────────────────────────────
 
   private deepCloneRooms(rooms: Room[]): Room[] {
     return JSON.parse(JSON.stringify(rooms)) as Room[];
+  }
+
+  private pumpEventWithObservability(
+    simTime: Date,
+    action: 'START' | 'STOP',
+    legacyReason: string,
+    legacyExplanation: string,
+    decision: ControlDecision,
+    thermalCtx: { rooms: Room[]; outdoorTempC: number },
+  ): ComparisonSimTrackResult['pumpEvents'][number] {
+    const battery = estimateThermalBattery({
+      rooms: thermalCtx.rooms,
+      outdoorTempC: thermalCtx.outdoorTempC,
+    });
+    const diagnostics = mergeThermalBatteryIntoDiagnostics(decision.diagnostics, battery);
+    return {
+      simTime,
+      action,
+      reason: legacyReason,
+      explanation: legacyExplanation,
+      decisionKind: decision.decisionKind,
+      insightTags: decision.insightTags,
+      diagnostics,
+    };
   }
 
   private interpolateWeather(forecast: WeatherPoint[], targetTime: Date): WeatherPoint {
@@ -50,14 +81,14 @@ export class ComparisonEngine {
     const first = forecast[0];
     const last = forecast[forecast.length - 1];
 
-    if (ts <= new Date(first.timestamp).getTime()) return first;
-    if (ts >= new Date(last.timestamp).getTime()) return last;
+    if (ts <= weatherPointTimeMs(first)) return first;
+    if (ts >= weatherPointTimeMs(last)) return last;
 
     for (let i = 0; i < forecast.length - 1; i++) {
       const a = forecast[i];
       const b = forecast[i + 1];
-      const tA = new Date(a.timestamp).getTime();
-      const tB = new Date(b.timestamp).getTime();
+      const tA = weatherPointTimeMs(a);
+      const tB = weatherPointTimeMs(b);
       if (ts >= tA && ts <= tB) {
         const span = tB - tA;
         const t = span === 0 ? 0 : (ts - tA) / span;
@@ -106,8 +137,8 @@ export class ComparisonEngine {
     });
   }
 
-  private makeEmptyTrack(): ComparisonSimTrackResult {
-    return {
+  private makeEmptyTrack(dhwEnabled: boolean): ComparisonSimTrackResult {
+    const base: ComparisonSimTrackResult = {
       pumpRuntimeMinutes: 0,
       energyConsumedKWh: 0,
       energyProducedKWh: 0,
@@ -118,6 +149,42 @@ export class ComparisonEngine {
       totalCostEur: 0,
       avgPriceEurKwh: 0,
     };
+    if (dhwEnabled) {
+      base.dhwComfortViolationMinutes = 0;
+      base.dhwHeatingRuntimeMinutes = 0;
+      base.dhwEnergyConsumedKWh = 0;
+      base.dhwHeatingExpensiveHourKWh = 0;
+      base.dhwTempEndC = 0;
+      base.dhwTotalCostEur = 0;
+      base.dhwDeferredDueToCheapWindowCount = 0;
+      base.dhwForcedDueToLowReserveCount = 0;
+    }
+    return base;
+  }
+
+  private accumulateDhwEnergyAndComfort(
+    track: ComparisonSimTrackResult,
+    tank: DhwScenarioAttachment['tank'],
+    dtMinutes: number,
+    dtHours: number,
+    heating: boolean,
+    tempAfterStep: number,
+    priceEurKwh: number,
+    hourIsExpensive: boolean,
+  ): void {
+    if (tempAfterStep < tank.minTempC) {
+      track.dhwComfortViolationMinutes = (track.dhwComfortViolationMinutes ?? 0) + dtMinutes;
+    }
+    if (!heating) return;
+    track.dhwHeatingRuntimeMinutes = (track.dhwHeatingRuntimeMinutes ?? 0) + dtMinutes;
+    const kwh = tank.heatingPowerKW * dtHours;
+    track.dhwEnergyConsumedKWh = (track.dhwEnergyConsumedKWh ?? 0) + kwh;
+    track.dhwTotalCostEur = (track.dhwTotalCostEur ?? 0) + kwh * priceEurKwh;
+    track.energyConsumedKWh += kwh;
+    track.totalCostEur += kwh * priceEurKwh;
+    if (hourIsExpensive) {
+      track.dhwHeatingExpensiveHourKWh = (track.dhwHeatingExpensiveHourKWh ?? 0) + kwh;
+    }
   }
 
   // ── Main comparison loop ────────────────────────────────────────────────────
@@ -171,8 +238,14 @@ export class ComparisonEngine {
     let naivePump = this.initPumpState();
     let smartPump = this.initPumpState();
 
-    const naiveResult = this.makeEmptyTrack();
-    const smartResult = this.makeEmptyTrack();
+    const dhwCfg = this.config.dhw;
+    const dhwOn = dhwCfg !== undefined;
+    const initialDhwTempC = dhwOn ? (dhwCfg.initialTempC ?? dhwCfg.tank.targetTempC) : 0;
+    let naiveDhwTempC = initialDhwTempC;
+    let smartDhwTempC = initialDhwTempC;
+
+    const naiveResult = this.makeEmptyTrack(dhwOn);
+    const smartResult = this.makeEmptyTrack(dhwOn);
 
     // Track COP / flow while pump is running (for report averages)
     let naiveCopSum = 0;
@@ -188,6 +261,7 @@ export class ComparisonEngine {
       const simTime = new Date(startTime.getTime() + i * dtMinutes * 60_000);
       const weather = this.interpolateWeather(forecast, simTime);
       const month = simTime.getMonth();
+      const dtHours = dtMinutes / 60;
 
       const currentPrice =
         simPrices.length > 0 ? nordPoolProvider.getPriceAt(simPrices, simTime) : null;
@@ -195,33 +269,38 @@ export class ComparisonEngine {
 
       // ── Naive track ───────────────────────────────────────────────────────
 
-      const naiveAction = this.naiveController.evaluate(naiveRooms, naivePump, simTime);
+      const naiveDecision = this.baselinePolicy.evaluate({
+        now: simTime,
+        rooms: naiveRooms,
+        pump: naivePump,
+        weatherForecast: forecast,
+      });
+      const naiveAction = naiveDecision.action;
 
+      // Naive = Salus: fixed flow 40 °C; electricity = heatOutput / COP(source, 40).
+      const naiveFlowC = COMPARISON_NAIVE_FLOW_TEMP_C;
 
       if (naiveAction === 'START' && !naivePump.running) {
         naivePump.running = true;
         naivePump.lastStartedAt = simTime;
         naivePump.cycleCount++;
-        naiveResult.pumpEvents.push({
-          simTime,
-          action: 'START',
-          reason: 'THERMOSTAT',
-          explanation: 'Room below target threshold',
-        });
+        naiveResult.pumpEvents.push(
+          this.pumpEventWithObservability(simTime, 'START', 'THERMOSTAT', 'Room below target threshold', naiveDecision, {
+            rooms: naiveRooms,
+            outdoorTempC: weather.outdoorTempC,
+          }),
+        );
       }
       if (naiveAction === 'STOP' && naivePump.running) {
         naivePump.running = false;
         naivePump.lastStoppedAt = simTime;
-        naiveResult.pumpEvents.push({
-          simTime,
-          action: 'STOP',
-          reason: 'THERMOSTAT',
-          explanation: 'All rooms at target',
-        });
+        naiveResult.pumpEvents.push(
+          this.pumpEventWithObservability(simTime, 'STOP', 'THERMOSTAT', 'All rooms at target', naiveDecision, {
+            rooms: naiveRooms,
+            outdoorTempC: weather.outdoorTempC,
+          }),
+        );
       }
-
-      // Naive = Salus: fixed flow 40 °C; electricity = heatOutput / COP(source, 40).
-      const naiveFlowC = COMPARISON_NAIVE_FLOW_TEMP_C;
       const naiveSourceC = this.heatPumpModel.getSourceTemp(month);
       let naiveCop = 0;
       let naiveOutputKW = 0;
@@ -265,28 +344,59 @@ export class ComparisonEngine {
       if (naiveRooms.some((r) => r.currentTempC < r.minTempC)) {
         naiveResult.comfortViolationMinutes += dtMinutes;
       }
+
+      let naiveDhwTrajectory: { dhwTempC?: number; dhwHeating?: boolean } = {};
+      if (dhwOn && dhwCfg) {
+        const drawCool = drawCoolingAtMinute(dhwCfg.drawProfile, simTime);
+        const naiveDhwDecision = decideNaiveDhw(naiveDhwTempC, dhwCfg.tank);
+        const naiveDhwHeat = naiveDhwDecision.heatingRequested;
+        naiveDhwTempC = stepDhwTank({
+          tempC: naiveDhwTempC,
+          dtSeconds,
+          heatingOn: naiveDhwHeat,
+          tank: dhwCfg.tank,
+          drawCoolingCPerHour: drawCool,
+        });
+        this.accumulateDhwEnergyAndComfort(
+          naiveResult,
+          dhwCfg.tank,
+          dtMinutes,
+          dtHours,
+          naiveDhwHeat,
+          naiveDhwTempC,
+          priceEurKwh,
+          currentPrice?.isExpensive === true,
+        );
+        if (naiveDhwDecision.deferredDueToCheapWindow) {
+          naiveResult.dhwDeferredDueToCheapWindowCount =
+            (naiveResult.dhwDeferredDueToCheapWindowCount ?? 0) + 1;
+        }
+        if (naiveDhwDecision.forcedDueToLowDhwReserve) {
+          naiveResult.dhwForcedDueToLowReserveCount =
+            (naiveResult.dhwForcedDueToLowReserveCount ?? 0) + 1;
+        }
+        naiveDhwTrajectory = { dhwTempC: naiveDhwTempC, dhwHeating: naiveDhwHeat };
+      }
+
       naiveResult.roomTempTrajectory.push({
         simTime,
         temps: Object.fromEntries(naiveRooms.map((r) => [r.id, r.currentTempC])) as Record<RoomId, number>,
         pumpRunning: naivePump.running,
+        ...naiveDhwTrajectory,
       });
       naivePump.runtimeTodayMinutes = naiveResult.pumpRuntimeMinutes;
 
       // ── Smart track ───────────────────────────────────────────────────────
 
-      const simTimeMs = simTime.getTime();
-      const remainingForecast = forecast.filter((p) => {
-        const ts = String(p.timestamp);
-        const pointMs = new Date(ts.length === 16 ? `${ts}+02:00` : ts).getTime();
-        return pointMs >= simTimeMs - 30 * 60_000; // 30-min tolerance
+      const remainingForecast = filterForecastFromSimTime(forecast, simTime, 30 * 60_000);
+      const smartDecision = this.smartPolicy.evaluate({
+        now: simTime,
+        rooms: smartRooms,
+        pump: smartPump,
+        weatherForecast: remainingForecast,
+        priceForecast: simPrices,
       });
-      const smartHeatingCmd = this.forecastAwareController.evaluate(
-        smartRooms,
-        smartPump,
-        remainingForecast,
-        simTime,
-        simPrices,
-      );
+      const smartFlowC = smartDecision.targetFlowTempC ?? COMPARISON_NAIVE_FLOW_TEMP_C;
 
       if (naiveAction === 'START') {
         console.log(
@@ -300,32 +410,38 @@ export class ComparisonEngine {
           'naiveAction:',
           naiveAction,
           'smartAction:',
-          smartHeatingCmd.action,
+          smartDecision.action,
         );
       }
 
-      const smartFlowC = smartHeatingCmd.flowTempC;
-
-      if (smartHeatingCmd.action === 'START' && !smartPump.running) {
+      if (smartDecision.action === 'START' && !smartPump.running) {
         smartPump.running = true;
         smartPump.lastStartedAt = simTime;
         smartPump.cycleCount++;
-        smartResult.pumpEvents.push({
-          simTime,
-          action: 'START',
-          reason: smartHeatingCmd.reason,
-          explanation: smartHeatingCmd.explanation,
-        });
+        smartResult.pumpEvents.push(
+          this.pumpEventWithObservability(
+            simTime,
+            'START',
+            smartDecision.reason,
+            smartDecision.explanation,
+            smartDecision,
+            { rooms: smartRooms, outdoorTempC: weather.outdoorTempC },
+          ),
+        );
       }
-      if (smartHeatingCmd.action === 'STOP' && smartPump.running) {
+      if (smartDecision.action === 'STOP' && smartPump.running) {
         smartPump.running = false;
         smartPump.lastStoppedAt = simTime;
-        smartResult.pumpEvents.push({
-          simTime,
-          action: 'STOP',
-          reason: smartHeatingCmd.reason,
-          explanation: smartHeatingCmd.explanation,
-        });
+        smartResult.pumpEvents.push(
+          this.pumpEventWithObservability(
+            simTime,
+            'STOP',
+            smartDecision.reason,
+            smartDecision.explanation,
+            smartDecision,
+            { rooms: smartRooms, outdoorTempC: weather.outdoorTempC },
+          ),
+        );
       }
 
       const smartSourceC = this.heatPumpModel.getSourceTemp(month);
@@ -371,12 +487,73 @@ export class ComparisonEngine {
       if (smartRooms.some((r) => r.currentTempC < r.minTempC)) {
         smartResult.comfortViolationMinutes += dtMinutes;
       }
+
+      let smartDhwTrajectory: {
+        dhwTempC?: number;
+        dhwHeating?: boolean;
+        dhw?: DhwStepDiagnostics;
+      } = {};
+      if (dhwOn && dhwCfg) {
+        const drawCool = drawCoolingAtMinute(dhwCfg.drawProfile, simTime);
+        const smartDhwBefore = smartDhwTempC;
+        const smartDhwDecision = decidePriceAwareDhw({
+          tempC: smartDhwBefore,
+          tank: dhwCfg.tank,
+          now: simTime,
+          simPrices,
+          drawProfile: dhwCfg.drawProfile,
+        });
+        const smartDhwHeat = smartDhwDecision.heatingRequested;
+        smartDhwTempC = stepDhwTank({
+          tempC: smartDhwBefore,
+          dtSeconds,
+          heatingOn: smartDhwHeat,
+          tank: dhwCfg.tank,
+          drawCoolingCPerHour: drawCool,
+        });
+        this.accumulateDhwEnergyAndComfort(
+          smartResult,
+          dhwCfg.tank,
+          dtMinutes,
+          dtHours,
+          smartDhwHeat,
+          smartDhwTempC,
+          priceEurKwh,
+          currentPrice?.isExpensive === true,
+        );
+        if (smartDhwDecision.deferredDueToCheapWindow) {
+          smartResult.dhwDeferredDueToCheapWindowCount =
+            (smartResult.dhwDeferredDueToCheapWindowCount ?? 0) + 1;
+        }
+        if (smartDhwDecision.forcedDueToLowDhwReserve) {
+          smartResult.dhwForcedDueToLowReserveCount =
+            (smartResult.dhwForcedDueToLowReserveCount ?? 0) + 1;
+        }
+        const dhwDiag: DhwStepDiagnostics = {
+          dhwTempNow: smartDhwBefore,
+          dhwHeatingRequested: smartDhwDecision.heatingRequested,
+          dhwHeatingActive: smartDhwHeat,
+          minutesToNextCheapWindow: smartDhwDecision.minutesToNextCheapWindow,
+          deferredDueToCheapWindow: smartDhwDecision.deferredDueToCheapWindow,
+          forcedDueToLowDhwReserve: smartDhwDecision.forcedDueToLowDhwReserve,
+          dhwReserveMinutesEstimate: smartDhwDecision.dhwReserveMinutesEstimate,
+          dhwEffectiveTargetTempC: smartDhwDecision.effectiveTargetTempC,
+        };
+        smartDhwTrajectory = { dhwTempC: smartDhwTempC, dhwHeating: smartDhwHeat, dhw: dhwDiag };
+      }
+
       smartResult.roomTempTrajectory.push({
         simTime,
         temps: Object.fromEntries(smartRooms.map((r) => [r.id, r.currentTempC])) as Record<RoomId, number>,
         pumpRunning: smartPump.running,
+        ...smartDhwTrajectory,
       });
       smartPump.runtimeTodayMinutes = smartResult.pumpRuntimeMinutes;
+    }
+
+    if (dhwOn) {
+      naiveResult.dhwTempEndC = naiveDhwTempC;
+      smartResult.dhwTempEndC = smartDhwTempC;
     }
 
     naiveResult.cycleCount = naivePump.cycleCount;
@@ -454,7 +631,7 @@ export class ComparisonEngine {
     );
 
     return {
-      generatedAt: new Date(),
+      generatedAt: simEndInclusive,
       horizonHours,
       locationLabel: this.config.locationLabel,
       forecastSummary: {

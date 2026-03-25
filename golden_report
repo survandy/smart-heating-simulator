@@ -1,0 +1,191 @@
+
+> smart-heating-simulator@0.0.0 compare:golden /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core compare:golden
+
+
+> @hc/core@0.0.0 compare:golden /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-compare.ts
+
+# Golden benchmark comparison
+
+**Overall:** PASS
+
+Generated: `2026-03-25T10:36:18.330Z`
+
+| Scenario | Status | Errors | Guardrails |
+|----------|--------|--------|------------|
+| cold_stable_week | **PASS** | 0 | 0 |
+| flat_price_day | **PASS** | 0 | 0 |
+| mild_week | **PASS** | 0 | 0 |
+| solar_shoulder_week | **PASS** | 0 | 0 |
+| volatile_price_day | **PASS** | 0 | 0 |
+
+## Details
+
+### cold_stable_week
+
+| Policy | Metric | Golden | Current | Δ | Δ% |
+|--------|--------|--------|---------|---|-----|
+| naive | totalCostEur | 11.62876 | 11.62876 | 0 | 0.00% |
+| naive | energyConsumedKWh | 97.190083 | 97.190083 | 0 | 0.00% |
+| naive | energyProducedKWh | 352.8 | 352.8 | 0 | 0.00% |
+| naive | runtimeMinutes | 4410 | 4410 | 0 | 0.00% |
+| naive | cycleCount | 22 | 22 | 0 | 0.00% |
+| naive | avgCOP | 3.63 | 3.63 | 0 | 0.00% |
+| naive | avgFlowTempC | 40 | 40 | 0 | 0.00% |
+| naive | comfortViolationMinutes | 0 | 0 | 0 | — |
+| naive | degreeHoursBelowTarget | 40.193905 | 40.193905 | 0 | 0.00% |
+| naive | maxUndershootC | 1.131103 | 1.131103 | 0 | 0.00% |
+| naive | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| naive | expensiveHourConsumptionKWh | 33.38843 | 33.38843 | 0 | 0.00% |
+| naive | cheapHourConsumptionKWh | 29.421488 | 29.421488 | 0 | 0.00% |
+| naive | avgPaidPriceEurKWh | 0.11965 | 0.11965 | 0 | 0.00% |
+| smart | totalCostEur | 8.46266 | 8.46266 | 0 | 0.00% |
+| smart | energyConsumedKWh | 86.600985 | 86.600985 | 0 | 0.00% |
+| smart | energyProducedKWh | 351.6 | 351.6 | 0 | 0.00% |
+| smart | runtimeMinutes | 4395 | 4395 | 0 | 0.00% |
+| smart | cycleCount | 21 | 21 | 0 | 0.00% |
+| smart | avgCOP | 4.06 | 4.06 | 0 | 0.00% |
+| smart | avgFlowTempC | 32.180887 | 32.180887 | 0 | 0.00% |
+| smart | comfortViolationMinutes | 0 | 0 | 0 | — |
+| smart | degreeHoursBelowTarget | 68.552481 | 68.552481 | 0 | 0.00% |
+| smart | maxUndershootC | 2.097065 | 2.097065 | 0 | 0.00% |
+| smart | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| smart | expensiveHourConsumptionKWh | 17.73399 | 17.73399 | 0 | 0.00% |
+| smart | cheapHourConsumptionKWh | 23.940887 | 23.940887 | 0 | 0.00% |
+| smart | avgPaidPriceEurKWh | 0.09772 | 0.09772 | 0 | 0.00% |
+
+### flat_price_day
+
+| Policy | Metric | Golden | Current | Δ | Δ% |
+|--------|--------|--------|---------|---|-----|
+| naive | totalCostEur | 0.942149 | 0.942149 | 0 | 0.00% |
+| naive | energyConsumedKWh | 9.917355 | 9.917355 | 0 | 0.00% |
+| naive | energyProducedKWh | 36 | 36 | 0 | 0.00% |
+| naive | runtimeMinutes | 450 | 450 | 0 | 0.00% |
+| naive | cycleCount | 3 | 3 | 0 | 0.00% |
+| naive | avgCOP | 3.63 | 3.63 | 0 | 0.00% |
+| naive | avgFlowTempC | 40 | 40 | 0 | 0.00% |
+| naive | comfortViolationMinutes | 0 | 0 | 0 | — |
+| naive | degreeHoursBelowTarget | 7.697657 | 7.697657 | 0 | 0.00% |
+| naive | maxUndershootC | 1.044896 | 1.044896 | 0 | 0.00% |
+| naive | maxOvershootC | 2.93312 | 2.93312 | 0 | 0.00% |
+| naive | expensiveHourConsumptionKWh | 0 | 0 | 0 | — |
+| naive | cheapHourConsumptionKWh | 0 | 0 | 0 | — |
+| naive | avgPaidPriceEurKWh | 0.095 | 0.095 | 0 | 0.00% |
+| smart | totalCostEur | 0.842365 | 0.842365 | 0 | 0.00% |
+| smart | energyConsumedKWh | 8.866995 | 8.866995 | 0 | 0.00% |
+| smart | energyProducedKWh | 36 | 36 | 0 | 0.00% |
+| smart | runtimeMinutes | 450 | 450 | 0 | 0.00% |
+| smart | cycleCount | 3 | 3 | 0 | 0.00% |
+| smart | avgCOP | 4.06 | 4.06 | 0 | 0.00% |
+| smart | avgFlowTempC | 28 | 28 | 0 | 0.00% |
+| smart | comfortViolationMinutes | 0 | 0 | 0 | — |
+| smart | degreeHoursBelowTarget | 7.697657 | 7.697657 | 0 | 0.00% |
+| smart | maxUndershootC | 1.044896 | 1.044896 | 0 | 0.00% |
+| smart | maxOvershootC | 2.93312 | 2.93312 | 0 | 0.00% |
+| smart | expensiveHourConsumptionKWh | 0 | 0 | 0 | — |
+| smart | cheapHourConsumptionKWh | 0 | 0 | 0 | — |
+| smart | avgPaidPriceEurKWh | 0.095 | 0.095 | 0 | 0.00% |
+
+### mild_week
+
+| Policy | Metric | Golden | Current | Δ | Δ% |
+|--------|--------|--------|---------|---|-----|
+| naive | totalCostEur | 3.307747 | 3.307747 | 0 | 0.00% |
+| naive | energyConsumedKWh | 32.202532 | 32.202532 | 0 | 0.00% |
+| naive | energyProducedKWh | 127.2 | 127.2 | 0 | 0.00% |
+| naive | runtimeMinutes | 1590 | 1590 | 0 | 0.00% |
+| naive | cycleCount | 12 | 12 | 0 | 0.00% |
+| naive | avgCOP | 3.95 | 3.95 | 0 | 0.00% |
+| naive | avgFlowTempC | 40 | 40 | 0 | 0.00% |
+| naive | comfortViolationMinutes | 0 | 0 | 0 | — |
+| naive | degreeHoursBelowTarget | 37.958083 | 37.958083 | 0 | 0.00% |
+| naive | maxUndershootC | 1.076046 | 1.076046 | 0 | 0.00% |
+| naive | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| naive | expensiveHourConsumptionKWh | 12.759494 | 12.759494 | 0 | 0.00% |
+| naive | cheapHourConsumptionKWh | 17.924051 | 17.924051 | 0 | 0.00% |
+| naive | avgPaidPriceEurKWh | 0.102717 | 0.102717 | 0 | 0.00% |
+| smart | totalCostEur | 2.452162 | 2.452162 | 0 | 0.00% |
+| smart | energyConsumedKWh | 28.918919 | 28.918919 | 0 | 0.00% |
+| smart | energyProducedKWh | 128.4 | 128.4 | 0 | 0.00% |
+| smart | runtimeMinutes | 1605 | 1605 | 0 | 0.00% |
+| smart | cycleCount | 13 | 13 | 0 | 0.00% |
+| smart | avgCOP | 4.44 | 4.44 | 0 | 0.00% |
+| smart | avgFlowTempC | 26.149533 | 26.149533 | 0 | 0.00% |
+| smart | comfortViolationMinutes | 0 | 0 | 0 | — |
+| smart | degreeHoursBelowTarget | 18.502524 | 18.502524 | 0 | 0.00% |
+| smart | maxUndershootC | 2.030144 | 2.030144 | 0 | 0.00% |
+| smart | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| smart | expensiveHourConsumptionKWh | 9.189189 | 9.189189 | 0 | 0.00% |
+| smart | cheapHourConsumptionKWh | 19.72973 | 19.72973 | 0 | 0.00% |
+| smart | avgPaidPriceEurKWh | 0.084794 | 0.084794 | 0 | 0.00% |
+
+### solar_shoulder_week
+
+| Policy | Metric | Golden | Current | Δ | Δ% |
+|--------|--------|--------|---------|---|-----|
+| naive | totalCostEur | 0.634711 | 0.634711 | 0 | 0.00% |
+| naive | energyConsumedKWh | 19.173554 | 19.173554 | 0 | 0.00% |
+| naive | energyProducedKWh | 69.6 | 69.6 | 0 | 0.00% |
+| naive | runtimeMinutes | 870 | 870 | 0 | 0.00% |
+| naive | cycleCount | 6 | 6 | 0 | 0.00% |
+| naive | avgCOP | 3.63 | 3.63 | 0 | 0.00% |
+| naive | avgFlowTempC | 40 | 40 | 0 | 0.00% |
+| naive | comfortViolationMinutes | 0 | 0 | 0 | — |
+| naive | degreeHoursBelowTarget | 21.735695 | 21.735695 | 0 | 0.00% |
+| naive | maxUndershootC | 1.049268 | 1.049268 | 0 | 0.00% |
+| naive | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| naive | expensiveHourConsumptionKWh | 0 | 0 | 0 | — |
+| naive | cheapHourConsumptionKWh | 19.173554 | 19.173554 | 0 | 0.00% |
+| naive | avgPaidPriceEurKWh | 0.033103 | 0.033103 | 0 | 0.00% |
+| smart | totalCostEur | 0.829951 | 0.829951 | 0 | 0.00% |
+| smart | energyConsumedKWh | 16.551724 | 16.551724 | 0 | 0.00% |
+| smart | energyProducedKWh | 67.2 | 67.2 | 0 | 0.00% |
+| smart | runtimeMinutes | 840 | 840 | 0 | 0.00% |
+| smart | cycleCount | 7 | 7 | 0 | 0.00% |
+| smart | avgCOP | 4.06 | 4.06 | 0 | 0.00% |
+| smart | avgFlowTempC | 26.25 | 26.25 | 0 | 0.00% |
+| smart | comfortViolationMinutes | 0 | 0 | 0 | — |
+| smart | degreeHoursBelowTarget | 10.925496 | 10.925496 | 0 | 0.00% |
+| smart | maxUndershootC | 0.941354 | 0.941354 | 0 | 0.00% |
+| smart | maxOvershootC | 4 | 4 | 0 | 0.00% |
+| smart | expensiveHourConsumptionKWh | 1.773399 | 1.773399 | 0 | 0.00% |
+| smart | cheapHourConsumptionKWh | 14.778325 | 14.778325 | 0 | 0.00% |
+| smart | avgPaidPriceEurKWh | 0.050143 | 0.050143 | 0 | 0.00% |
+
+### volatile_price_day
+
+| Policy | Metric | Golden | Current | Δ | Δ% |
+|--------|--------|--------|---------|---|-----|
+| naive | totalCostEur | 0.456198 | 0.456198 | 0 | 0.00% |
+| naive | energyConsumedKWh | 8.264463 | 8.264463 | 0 | 0.00% |
+| naive | energyProducedKWh | 30 | 30 | 0 | 0.00% |
+| naive | runtimeMinutes | 375 | 375 | 0 | 0.00% |
+| naive | cycleCount | 3 | 3 | 0 | 0.00% |
+| naive | avgCOP | 3.63 | 3.63 | 0 | 0.00% |
+| naive | avgFlowTempC | 40 | 40 | 0 | 0.00% |
+| naive | comfortViolationMinutes | 0 | 0 | 0 | — |
+| naive | degreeHoursBelowTarget | 7.722073 | 7.722073 | 0 | 0.00% |
+| naive | maxUndershootC | 1.022516 | 1.022516 | 0 | 0.00% |
+| naive | maxOvershootC | 3.501817 | 3.501817 | 0 | 0.00% |
+| naive | expensiveHourConsumptionKWh | 0 | 0 | 0 | — |
+| naive | cheapHourConsumptionKWh | 5.289256 | 5.289256 | 0 | 0.00% |
+| naive | avgPaidPriceEurKWh | 0.0552 | 0.0552 | 0 | 0.00% |
+| smart | totalCostEur | 0.439803 | 0.439803 | 0 | 0.00% |
+| smart | energyConsumedKWh | 8.275862 | 8.275862 | 0 | 0.00% |
+| smart | energyProducedKWh | 33.6 | 33.6 | 0 | 0.00% |
+| smart | runtimeMinutes | 420 | 420 | 0 | 0.00% |
+| smart | cycleCount | 3 | 3 | 0 | 0.00% |
+| smart | avgCOP | 4.06 | 4.06 | 0 | 0.00% |
+| smart | avgFlowTempC | 28 | 28 | 0 | 0.00% |
+| smart | comfortViolationMinutes | 0 | 0 | 0 | — |
+| smart | degreeHoursBelowTarget | 5.903547 | 5.903547 | 0 | 0.00% |
+| smart | maxUndershootC | 1.004377 | 1.004377 | 0 | 0.00% |
+| smart | maxOvershootC | 3.501817 | 3.501817 | 0 | 0.00% |
+| smart | expensiveHourConsumptionKWh | 0 | 0 | 0 | — |
+| smart | cheapHourConsumptionKWh | 5.615764 | 5.615764 | 0 | 0.00% |
+| smart | avgPaidPriceEurKWh | 0.053143 | 0.053143 | 0 | 0.00% |
+
+
+[compare:golden] wrote artifacts/benchmarks/diff/index.json and index.md — overall PASS

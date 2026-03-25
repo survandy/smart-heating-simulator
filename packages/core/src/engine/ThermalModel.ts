@@ -1,4 +1,6 @@
 import type { Room, RoomId, WeatherPoint } from '@hc/shared';
+import { ROOM_PASSIVE_CAP_OFFSET_C } from '../thermal/thermalBattery.js';
+import { weatherPointTimeMs } from '../time/simulationTime.js';
 import { HeatPumpModel } from './HeatPumpModel.js';
 
 export type SimulationTrajectory = {
@@ -21,6 +23,8 @@ type LeadTimeParams = {
   rooms: Room[];
   pumpOutputKW: number;
   forecast: WeatherPoint[];
+  /** Current simulation instant (replaces wall-clock “now” for lead-time checks). */
+  referenceTime: Date;
   targetTime: Date;
   direction: 'heat_up' | 'cool_down';
 };
@@ -48,7 +52,7 @@ export class ThermalModel {
     const deltaTemp = (qHeat + qSolar + qOcc - qLoss) / (room.thermalMassKJperC * 1000);
     const newTemp = room.currentTempC + deltaTemp;
     // Cap passive/solar drift: per-room ceiling = target + buffer (not fixed 28°C)
-    const maxRoomTemp = room.targetTempC + 4.0;
+    const maxRoomTemp = room.targetTempC + ROOM_PASSIVE_CAP_OFFSET_C;
     return Math.min(newTemp, maxRoomTemp);
   }
 
@@ -116,7 +120,7 @@ export class ThermalModel {
   }
 
   calcLeadTimeMinutes(params: LeadTimeParams): number {
-    const { rooms, pumpOutputKW, forecast, targetTime } = params;
+    const { rooms, pumpOutputKW, forecast, referenceTime, targetTime } = params;
     const dtMinutes = LEAD_TIME_STEP_MINUTES;
     const dtSeconds = dtMinutes * 60;
     const totalArea = rooms.reduce((s, r) => s + r.floorAreaM2, 0);
@@ -158,10 +162,10 @@ export class ThermalModel {
     const reached = (simTemps: Record<string, number>) =>
       coldRooms.every((r) => simTemps[r.id] >= r.targetTempC - HEAT_UP_COMFORT_MARGIN);
 
-    // STEP 3: check if starting RIGHT NOW (full time until target) is sufficient
-    const minutesUntilTarget = (targetTime.getTime() - Date.now()) / 60_000;
+    // STEP 3: check if starting at referenceTime (full time until target) is sufficient
+    const minutesUntilTarget = (targetTime.getTime() - referenceTime.getTime()) / 60_000;
     if (minutesUntilTarget > 0) {
-      const finalTemps = simulate(new Date(), minutesUntilTarget);
+      const finalTemps = simulate(referenceTime, minutesUntilTarget);
       if (reached(finalTemps)) {
         return 0;
       }
@@ -200,7 +204,7 @@ export class ThermalModel {
 
     if (forecast.length === 0) return DEFAULT;
 
-    const toMs = (p: WeatherPoint) => new Date(p.timestamp).getTime();
+    const toMs = (p: WeatherPoint) => weatherPointTimeMs(p);
     const tMs = time.getTime();
 
     if (tMs <= toMs(forecast[0])) return { ...forecast[0] };
@@ -240,7 +244,7 @@ export class ThermalModel {
       return false;
     }
 
-    const startTime = new Date(forecast[0].timestamp);
+    const startTime = new Date(weatherPointTimeMs(forecast[0]));
     const trajectory = this.simulate({
       rooms,
       pumpRunning: false,
@@ -280,7 +284,7 @@ function interpolateForecast(
 
   const tMs = t.getTime();
 
-  if (tMs <= new Date(forecast[0].timestamp).getTime()) {
+  if (tMs <= weatherPointTimeMs(forecast[0])) {
     return {
       outdoorTempC: forecast[0].outdoorTempC,
       solarIrradianceWm2: forecast[0].solarIrradianceWm2,
@@ -288,7 +292,7 @@ function interpolateForecast(
   }
 
   const last = forecast[forecast.length - 1];
-  if (tMs >= new Date(last.timestamp).getTime()) {
+  if (tMs >= weatherPointTimeMs(last)) {
     return {
       outdoorTempC: last.outdoorTempC,
       solarIrradianceWm2: last.solarIrradianceWm2,
@@ -299,7 +303,7 @@ function interpolateForecast(
   let hi = forecast.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >>> 1;
-    if (new Date(forecast[mid].timestamp).getTime() <= tMs) {
+    if (weatherPointTimeMs(forecast[mid]) <= tMs) {
       lo = mid;
     } else {
       hi = mid;
@@ -308,8 +312,8 @@ function interpolateForecast(
 
   const a = forecast[lo];
   const b = forecast[hi];
-  const aMs = new Date(a.timestamp).getTime();
-  const bMs = new Date(b.timestamp).getTime();
+  const aMs = weatherPointTimeMs(a);
+  const bMs = weatherPointTimeMs(b);
   const ratio = (tMs - aMs) / (bMs - aMs);
 
   return {

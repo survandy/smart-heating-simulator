@@ -123,6 +123,46 @@ export class NordPoolProvider {
     const end = new Date(from.getTime() + hours * 3600 * 1000);
     return prices.filter((p) => p.timestamp >= from && p.timestamp < end);
   }
+
+  /**
+   * Minutes from `now` until the start of the next hourly slot that is marked `isCheap`.
+   * If the active price at `now` is already cheap, returns `0`.
+   * If no cheaper hour exists in `prices` after `now`, returns `null`.
+   */
+  minutesUntilNextCheapHour(prices: readonly PricePoint[], now: Date): number | null {
+    if (prices.length === 0) return null;
+    const sorted = [...prices].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+    const active = this.getPriceAt(sorted, now);
+    if (active?.isCheap === true) return 0;
+
+    const nowMs = now.getTime();
+    for (const p of sorted) {
+      if (p.timestamp.getTime() <= nowMs) continue;
+      if (p.isCheap) {
+        return Math.max(0, (p.timestamp.getTime() - nowMs) / 60_000);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Minutes until the next hourly slot marked `isExpensive`, or `0` if the active hour is expensive.
+   */
+  minutesUntilNextExpensiveHour(prices: readonly PricePoint[], now: Date): number | null {
+    if (prices.length === 0) return null;
+    const sorted = [...prices].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+    const active = this.getPriceAt(sorted, now);
+    if (active?.isExpensive === true) return 0;
+
+    const nowMs = now.getTime();
+    for (const p of sorted) {
+      if (p.timestamp.getTime() <= nowMs) continue;
+      if (p.isExpensive) {
+        return Math.max(0, (p.timestamp.getTime() - nowMs) / 60_000);
+      }
+    }
+    return null;
+  }
 }
 
 export const nordPoolProvider = new NordPoolProvider();

@@ -1,0 +1,1134 @@
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T14:56:22.792Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 8.5900 | -1.1025 | -11.37% | 85.714 | 75.369 | -10.345 |
+| mild_week | 2.6097 | 1.8886 | -0.7211 | -27.63% | 28.378 | 18.378 | -10.000 |
+| solar_shoulder_week | 0.8300 | 0.4918 | -0.3381 | -40.74% | 16.552 | 6.798 | -9.754 |
+| volatile_price_day | 0.4398 | 0.5870 | +0.1472 | +33.47% | 8.276 | 3.547 | -4.729 |
+| flat_price_day | 0.8424 | 0.4212 | -0.4212 | -50.00% | 8.867 | 4.433 | -4.433 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 8.5900 | -1.1025 | -11.37% |
+| energyConsumedKWh | 85.714 | 75.369 | -10.345 | -12.07% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 707.335 | +670.474 | +1818.92% |
+| maxUndershootC | 1.381 | 3.400 | +2.019 | +146.19% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 255 | +232 | +1008.70% |
+| runtimeMinutes | 4350 | 3825 | -525 | -12.07% |
+| avgFlowTempC | 32.245 | 32.239 | -0.006 | -0.02% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 1.8886 | -0.7211 | -27.63% |
+| energyConsumedKWh | 28.378 | 18.378 | -10.000 | -35.24% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 577.961 | +526.024 | +1012.81% |
+| maxUndershootC | 2.062 | 3.321 | +1.259 | +61.08% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 68 | +58 | +580.00% |
+| runtimeMinutes | 1575 | 1020 | -555 | -35.24% |
+| avgFlowTempC | 26.381 | 26.235 | -0.146 | -0.55% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 0.4918 | -0.3381 | -40.74% |
+| energyConsumedKWh | 16.552 | 6.798 | -9.754 | -58.93% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 467.464 | +456.539 | +4178.65% |
+| maxUndershootC | 0.941 | 3.319 | +2.377 | +252.53% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 23 | +16 | +228.57% |
+| runtimeMinutes | 840 | 345 | -495 | -58.93% |
+| avgFlowTempC | 26.250 | 26.087 | -0.163 | -0.62% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.5870 | +0.1472 | +33.47% |
+| energyConsumedKWh | 8.276 | 3.547 | -4.729 | -57.14% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 177.271 | +171.367 | +2902.79% |
+| maxUndershootC | 1.004 | 3.323 | +2.319 | +230.87% |
+| maxOvershootC | 3.502 | 0.000 | -3.502 | -100.00% |
+| cycleCount | 3 | 12 | +9 | +300.00% |
+| runtimeMinutes | 420 | 180 | -240 | -57.14% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.4212 | -0.4212 | -50.00% |
+| energyConsumedKWh | 8.867 | 4.433 | -4.433 | -50.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 192.818 | +185.120 | +2404.89% |
+| maxUndershootC | 1.045 | 3.324 | +2.279 | +218.08% |
+| maxOvershootC | 2.933 | 0.000 | -2.933 | -100.00% |
+| cycleCount | 3 | 15 | +12 | +400.00% |
+| runtimeMinutes | 450 | 225 | -225 | -50.00% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T15:04:10.813Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 8.5900 | -1.1025 | -11.37% | 85.714 | 75.369 | -10.345 |
+| mild_week | 2.6097 | 1.8886 | -0.7211 | -27.63% | 28.378 | 18.378 | -10.000 |
+| solar_shoulder_week | 0.8300 | 0.4918 | -0.3381 | -40.74% | 16.552 | 6.798 | -9.754 |
+| volatile_price_day | 0.4398 | 0.5870 | +0.1472 | +33.47% | 8.276 | 3.547 | -4.729 |
+| flat_price_day | 0.8424 | 0.4212 | -0.4212 | -50.00% | 8.867 | 4.433 | -4.433 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 8.5900 | -1.1025 | -11.37% |
+| energyConsumedKWh | 85.714 | 75.369 | -10.345 | -12.07% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 707.335 | +670.474 | +1818.92% |
+| maxUndershootC | 1.381 | 3.400 | +2.019 | +146.19% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 255 | +232 | +1008.70% |
+| runtimeMinutes | 4350 | 3825 | -525 | -12.07% |
+| avgFlowTempC | 32.245 | 32.239 | -0.006 | -0.02% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 1.8886 | -0.7211 | -27.63% |
+| energyConsumedKWh | 28.378 | 18.378 | -10.000 | -35.24% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 577.961 | +526.024 | +1012.81% |
+| maxUndershootC | 2.062 | 3.321 | +1.259 | +61.08% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 68 | +58 | +580.00% |
+| runtimeMinutes | 1575 | 1020 | -555 | -35.24% |
+| avgFlowTempC | 26.381 | 26.235 | -0.146 | -0.55% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 0.4918 | -0.3381 | -40.74% |
+| energyConsumedKWh | 16.552 | 6.798 | -9.754 | -58.93% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 467.464 | +456.539 | +4178.65% |
+| maxUndershootC | 0.941 | 3.319 | +2.377 | +252.53% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 23 | +16 | +228.57% |
+| runtimeMinutes | 840 | 345 | -495 | -58.93% |
+| avgFlowTempC | 26.250 | 26.087 | -0.163 | -0.62% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.5870 | +0.1472 | +33.47% |
+| energyConsumedKWh | 8.276 | 3.547 | -4.729 | -57.14% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 177.271 | +171.367 | +2902.79% |
+| maxUndershootC | 1.004 | 3.323 | +2.319 | +230.87% |
+| maxOvershootC | 3.502 | 0.000 | -3.502 | -100.00% |
+| cycleCount | 3 | 12 | +9 | +300.00% |
+| runtimeMinutes | 420 | 180 | -240 | -57.14% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.4212 | -0.4212 | -50.00% |
+| energyConsumedKWh | 8.867 | 4.433 | -4.433 | -50.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 192.818 | +185.120 | +2404.89% |
+| maxUndershootC | 1.045 | 3.324 | +2.279 | +218.08% |
+| maxOvershootC | 2.933 | 0.000 | -2.933 | -100.00% |
+| cycleCount | 3 | 15 | +12 | +400.00% |
+| runtimeMinutes | 450 | 225 | -225 | -50.00% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T15:34:52.228Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 9.3839 | -0.3086 | -3.18% | 85.714 | 86.010 | +0.296 |
+| mild_week | 2.6097 | 2.8186 | +0.2089 | +8.01% | 28.378 | 28.378 | +0.000 |
+| solar_shoulder_week | 0.8300 | 1.2680 | +0.4380 | +52.78% | 16.552 | 16.552 | +0.000 |
+| volatile_price_day | 0.4398 | 0.7898 | +0.3500 | +79.57% | 8.276 | 7.094 | -1.182 |
+| flat_price_day | 0.8424 | 0.7300 | -0.1123 | -13.33% | 8.867 | 7.685 | -1.182 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 9.3839 | -0.3086 | -3.18% |
+| energyConsumedKWh | 85.714 | 86.010 | +0.296 | +0.34% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 21.621 | -15.240 | -41.34% |
+| maxUndershootC | 1.381 | 0.993 | -0.388 | -28.10% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 51 | +28 | +121.74% |
+| runtimeMinutes | 4350 | 4365 | +15 | +0.34% |
+| avgFlowTempC | 32.245 | 32.227 | -0.018 | -0.06% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 2.8186 | +0.2089 | +8.01% |
+| energyConsumedKWh | 28.378 | 28.378 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 16.851 | -35.086 | -67.55% |
+| maxUndershootC | 2.062 | 0.928 | -1.133 | -54.97% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 26 | +16 | +160.00% |
+| runtimeMinutes | 1575 | 1575 | +0 | +0.00% |
+| avgFlowTempC | 26.381 | 26.162 | -0.219 | -0.83% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 1.2680 | +0.4380 | +52.78% |
+| energyConsumedKWh | 16.552 | 16.552 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 10.879 | -0.047 | -0.43% |
+| maxUndershootC | 0.941 | 0.941 | +0.000 | +0.00% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 14 | +7 | +100.00% |
+| runtimeMinutes | 840 | 840 | +0 | +0.00% |
+| avgFlowTempC | 26.250 | 26.214 | -0.036 | -0.14% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.7898 | +0.3500 | +79.57% |
+| energyConsumedKWh | 8.276 | 7.094 | -1.182 | -14.29% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 4.468 | -1.436 | -24.32% |
+| maxUndershootC | 1.004 | 0.943 | -0.061 | -6.11% |
+| maxOvershootC | 3.502 | 2.916 | -0.586 | -16.73% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 420 | 360 | -60 | -14.29% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.7300 | -0.1123 | -13.33% |
+| energyConsumedKWh | 8.867 | 7.685 | -1.182 | -13.33% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 4.912 | -2.786 | -36.19% |
+| maxUndershootC | 1.045 | 0.948 | -0.097 | -9.29% |
+| maxOvershootC | 2.933 | 2.415 | -0.518 | -17.65% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 450 | 390 | -60 | -13.33% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T15:51:08.931Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 9.3839 | -0.3086 | -3.18% | 85.714 | 86.010 | +0.296 |
+| mild_week | 2.6097 | 2.8186 | +0.2089 | +8.01% | 28.378 | 28.378 | +0.000 |
+| solar_shoulder_week | 0.8300 | 1.2680 | +0.4380 | +52.78% | 16.552 | 16.552 | +0.000 |
+| volatile_price_day | 0.4398 | 0.7898 | +0.3500 | +79.57% | 8.276 | 7.094 | -1.182 |
+| flat_price_day | 0.8424 | 0.7300 | -0.1123 | -13.33% | 8.867 | 7.685 | -1.182 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 9.3839 | -0.3086 | -3.18% |
+| energyConsumedKWh | 85.714 | 86.010 | +0.296 | +0.34% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 21.621 | -15.240 | -41.34% |
+| maxUndershootC | 1.381 | 0.993 | -0.388 | -28.10% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 51 | +28 | +121.74% |
+| runtimeMinutes | 4350 | 4365 | +15 | +0.34% |
+| avgFlowTempC | 32.245 | 32.227 | -0.018 | -0.06% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 2.8186 | +0.2089 | +8.01% |
+| energyConsumedKWh | 28.378 | 28.378 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 16.851 | -35.086 | -67.55% |
+| maxUndershootC | 2.062 | 0.928 | -1.133 | -54.97% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 26 | +16 | +160.00% |
+| runtimeMinutes | 1575 | 1575 | +0 | +0.00% |
+| avgFlowTempC | 26.381 | 26.162 | -0.219 | -0.83% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 1.2680 | +0.4380 | +52.78% |
+| energyConsumedKWh | 16.552 | 16.552 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 10.879 | -0.047 | -0.43% |
+| maxUndershootC | 0.941 | 0.941 | +0.000 | +0.00% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 14 | +7 | +100.00% |
+| runtimeMinutes | 840 | 840 | +0 | +0.00% |
+| avgFlowTempC | 26.250 | 26.214 | -0.036 | -0.14% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.7898 | +0.3500 | +79.57% |
+| energyConsumedKWh | 8.276 | 7.094 | -1.182 | -14.29% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 4.468 | -1.436 | -24.32% |
+| maxUndershootC | 1.004 | 0.943 | -0.061 | -6.11% |
+| maxOvershootC | 3.502 | 2.916 | -0.586 | -16.73% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 420 | 360 | -60 | -14.29% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.7300 | -0.1123 | -13.33% |
+| energyConsumedKWh | 8.867 | 7.685 | -1.182 | -13.33% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 4.912 | -2.786 | -36.19% |
+| maxUndershootC | 1.045 | 0.948 | -0.097 | -9.29% |
+| maxOvershootC | 2.933 | 2.415 | -0.518 | -17.65% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 450 | 390 | -60 | -13.33% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T16:23:08.891Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 9.3839 | -0.3086 | -3.18% | 85.714 | 86.010 | +0.296 |
+| mild_week | 2.6097 | 2.8186 | +0.2089 | +8.01% | 28.378 | 28.378 | +0.000 |
+| solar_shoulder_week | 0.8300 | 1.2680 | +0.4380 | +52.78% | 16.552 | 16.552 | +0.000 |
+| volatile_price_day | 0.4398 | 0.7898 | +0.3500 | +79.57% | 8.276 | 7.094 | -1.182 |
+| flat_price_day | 0.8424 | 0.7300 | -0.1123 | -13.33% | 8.867 | 7.685 | -1.182 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 9.3839 | -0.3086 | -3.18% |
+| energyConsumedKWh | 85.714 | 86.010 | +0.296 | +0.34% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 21.621 | -15.240 | -41.34% |
+| maxUndershootC | 1.381 | 0.993 | -0.388 | -28.10% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 51 | +28 | +121.74% |
+| runtimeMinutes | 4350 | 4365 | +15 | +0.34% |
+| avgFlowTempC | 32.245 | 32.227 | -0.018 | -0.06% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 2.8186 | +0.2089 | +8.01% |
+| energyConsumedKWh | 28.378 | 28.378 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 16.851 | -35.086 | -67.55% |
+| maxUndershootC | 2.062 | 0.928 | -1.133 | -54.97% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 26 | +16 | +160.00% |
+| runtimeMinutes | 1575 | 1575 | +0 | +0.00% |
+| avgFlowTempC | 26.381 | 26.162 | -0.219 | -0.83% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 1.2680 | +0.4380 | +52.78% |
+| energyConsumedKWh | 16.552 | 16.552 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 10.879 | -0.047 | -0.43% |
+| maxUndershootC | 0.941 | 0.941 | +0.000 | +0.00% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 14 | +7 | +100.00% |
+| runtimeMinutes | 840 | 840 | +0 | +0.00% |
+| avgFlowTempC | 26.250 | 26.214 | -0.036 | -0.14% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.7898 | +0.3500 | +79.57% |
+| energyConsumedKWh | 8.276 | 7.094 | -1.182 | -14.29% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 4.468 | -1.436 | -24.32% |
+| maxUndershootC | 1.004 | 0.943 | -0.061 | -6.11% |
+| maxOvershootC | 3.502 | 2.916 | -0.586 | -16.73% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 420 | 360 | -60 | -14.29% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.7300 | -0.1123 | -13.33% |
+| energyConsumedKWh | 8.867 | 7.685 | -1.182 | -13.33% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 4.912 | -2.786 | -36.19% |
+| maxUndershootC | 1.045 | 0.948 | -0.097 | -9.29% |
+| maxOvershootC | 2.933 | 2.415 | -0.518 | -17.65% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 450 | 390 | -60 | -13.33% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md
+
+> smart-heating-simulator@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator
+> pnpm --filter @hc/core benchmark:mpc
+
+
+> @hc/core@0.0.0 benchmark:mpc /Users/andy/experiments/smart-heating-simulator/packages/core
+> tsx src/benchmark/cli-mpc-benchmark.ts
+
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+[NordPool] price spread too small for optimization: 0.000 €/kWh — disabling price shift
+# Heuristic smart vs MPC smart — benchmark diff
+
+**Schema:** `1.0.0`  **Generated:** 2026-03-25T16:32:48.867Z
+
+## Summary (cost & energy)
+
+| Scenario | Heuristic € | MPC € | Δ € | Δ% | Heur kWh | MPC kWh | Δ kWh |
+|----------|------------:|------:|----:|---:|---------:|--------:|------:|
+| cold_stable_week | 9.6925 | 9.3839 | -0.3086 | -3.18% | 85.714 | 86.010 | +0.296 |
+| mild_week | 2.6097 | 2.8186 | +0.2089 | +8.01% | 28.378 | 28.378 | +0.000 |
+| solar_shoulder_week | 0.8300 | 1.2680 | +0.4380 | +52.78% | 16.552 | 16.552 | +0.000 |
+| volatile_price_day | 0.4398 | 0.7898 | +0.3500 | +79.57% | 8.276 | 7.094 | -1.182 |
+| flat_price_day | 0.8424 | 0.7300 | -0.1123 | -13.33% | 8.867 | 7.685 | -1.182 |
+
+## cold_stable_week
+
+*January week: ~−14°C mean, low solar, stable cold*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 11.6288 |
+| energyConsumedKWh | 97.190 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 40.194 |
+| maxUndershootC | 1.131 |
+| maxOvershootC | 4.000 |
+| cycleCount | 22 |
+| runtimeMinutes | 4410 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 9.6925 | 9.3839 | -0.3086 | -3.18% |
+| energyConsumedKWh | 85.714 | 86.010 | +0.296 | +0.34% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 36.861 | 21.621 | -15.240 | -41.34% |
+| maxUndershootC | 1.381 | 0.993 | -0.388 | -28.10% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 23 | 51 | +28 | +121.74% |
+| runtimeMinutes | 4350 | 4365 | +15 | +0.34% |
+| avgFlowTempC | 32.245 | 32.227 | -0.018 | -0.06% |
+
+## mild_week
+
+*Late autumn week: +2…+10°C, midday solar ~200 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 3.3077 |
+| energyConsumedKWh | 32.203 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 37.958 |
+| maxUndershootC | 1.076 |
+| maxOvershootC | 4.000 |
+| cycleCount | 12 |
+| runtimeMinutes | 1590 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 2.6097 | 2.8186 | +0.2089 | +8.01% |
+| energyConsumedKWh | 28.378 | 28.378 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 51.937 | 16.851 | -35.086 | -67.55% |
+| maxUndershootC | 2.062 | 0.928 | -1.133 | -54.97% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 10 | 26 | +16 | +160.00% |
+| runtimeMinutes | 1575 | 1575 | +0 | +0.00% |
+| avgFlowTempC | 26.381 | 26.162 | -0.219 | -0.83% |
+
+## solar_shoulder_week
+
+*March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.6347 |
+| energyConsumedKWh | 19.174 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 21.736 |
+| maxUndershootC | 1.049 |
+| maxOvershootC | 4.000 |
+| cycleCount | 6 |
+| runtimeMinutes | 870 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8300 | 1.2680 | +0.4380 | +52.78% |
+| energyConsumedKWh | 16.552 | 16.552 | +0.000 | +0.00% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 10.925 | 10.879 | -0.047 | -0.43% |
+| maxUndershootC | 0.941 | 0.941 | +0.000 | +0.00% |
+| maxOvershootC | 4.000 | 4.000 | +0.000 | +0.00% |
+| cycleCount | 7 | 14 | +7 | +100.00% |
+| runtimeMinutes | 840 | 840 | +0 | +0.00% |
+| avgFlowTempC | 26.250 | 26.214 | -0.036 | -0.14% |
+
+## volatile_price_day
+
+*24h mild weather; Nord-Pool-like morning/evening price spikes*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.4562 |
+| energyConsumedKWh | 8.264 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.722 |
+| maxUndershootC | 1.023 |
+| maxOvershootC | 3.502 |
+| cycleCount | 3 |
+| runtimeMinutes | 375 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.4398 | 0.7898 | +0.3500 | +79.57% |
+| energyConsumedKWh | 8.276 | 7.094 | -1.182 | -14.29% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 5.904 | 4.468 | -1.436 | -24.32% |
+| maxUndershootC | 1.004 | 0.943 | -0.061 | -6.11% |
+| maxOvershootC | 3.502 | 2.916 | -0.586 | -16.73% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 420 | 360 | -60 | -14.29% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+## flat_price_day
+
+*24h constant €/kWh (no quartile spread); mild weather*
+
+### Naive (reference)
+
+| Metric | Value |
+|--------|------:|
+| totalCostEur | 0.9421 |
+| energyConsumedKWh | 9.917 |
+| comfortViolationMinutes | 0 |
+| degreeHoursBelowTarget | 7.698 |
+| maxUndershootC | 1.045 |
+| maxOvershootC | 2.933 |
+| cycleCount | 3 |
+| runtimeMinutes | 450 |
+| avgFlowTempC | 40.000 |
+
+### Heuristic smart vs MPC smart
+
+| Metric | Heuristic smart | MPC smart | Δ | Δ% |
+|--------|----------------:|----------:|--:|---:|
+| totalCostEur | 0.8424 | 0.7300 | -0.1123 | -13.33% |
+| energyConsumedKWh | 8.867 | 7.685 | -1.182 | -13.33% |
+| comfortViolationMinutes | 0 | 0 | +0 | — |
+| degreeHoursBelowTarget | 7.698 | 4.912 | -2.786 | -36.19% |
+| maxUndershootC | 1.045 | 0.948 | -0.097 | -9.29% |
+| maxOvershootC | 2.933 | 2.415 | -0.518 | -17.65% |
+| cycleCount | 3 | 5 | +2 | +66.67% |
+| runtimeMinutes | 450 | 390 | -60 | -13.33% |
+| avgFlowTempC | 28.000 | 28.000 | +0.000 | +0.00% |
+
+
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.json
+[benchmark:mpc] wrote /Users/andy/experiments/smart-heating-simulator/artifacts/benchmarks/mpc-diff/index.md

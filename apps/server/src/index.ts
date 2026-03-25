@@ -11,12 +11,15 @@ import yaml from 'js-yaml';
 import type { Room, RoomId, HeatPumpState, OccupancySlot } from '@hc/shared';
 import type { CopTableEntry, WeatherCompPoint } from '@hc/shared';
 import {
-  DecisionEngine,
   ThermalModel,
   HeatPumpModel,
   NaiveController,
   ComparisonEngine,
   ForecastAwareController,
+  createDefaultLivePolicy,
+  createDefaultBaselinePolicy,
+  createDefaultSmartPolicy,
+  controlDecisionToDecisionFrame,
 } from '@hc/core';
 import type { EngineConfig, HeatPumpConfig, NightSetbackConfig } from '@hc/core';
 import { SimulationOrchestrator } from '@hc/simulator';
@@ -91,6 +94,8 @@ type HeatingYaml = {
     latitude: number;
     longitude: number;
     locationLabel?: string;
+    /** ISO-8601 start of the orchestrator simulation clock (optional; package default if omitted). */
+    initialSimTimeIso?: string;
   };
 };
 
@@ -236,6 +241,9 @@ const orchestratorConfig: OrchestratorConfig = {
   pumpOutputKW: heatPumpCfg.nominalOutputKW,
   tickIntervalMs: TICK_INTERVAL_MS,
   forecastRefreshMinutes: simCfg.forecastRefreshMinutes,
+  ...(typeof simCfg.initialSimTimeIso === 'string' && simCfg.initialSimTimeIso.length > 0
+    ? { initialSimTime: new Date(simCfg.initialSimTimeIso) }
+    : {}),
 };
 
 const orchestrator = new SimulationOrchestrator(
@@ -245,10 +253,14 @@ const orchestrator = new SimulationOrchestrator(
   initialPumpState,
 );
 
-// Server-level decision engine — evaluates independently for the control loop
+// Shared thermal / HP models — comparison reuses thermalModel; live policy mirrors DecisionEngine defaults
 const thermalModel = new ThermalModel();
 const heatPumpModel = new HeatPumpModel(heatPumpConfig);
-const decisionEngine = new DecisionEngine(thermalModel, engineConfig, heatPumpModel);
+const liveControlPolicy = createDefaultLivePolicy({
+  thermalModel,
+  engineConfig,
+  heatPumpModel,
+});
 
 // ComparisonEngine — runs parallel naive vs smart simulations
 const comparisonHeatPump = new HeatPumpModel(heatPumpConfig);
@@ -262,8 +274,8 @@ const comparisonForecastAware = new ForecastAwareController(comparisonHeatPump, 
 const comparisonEngine = new ComparisonEngine(
   thermalModel,
   comparisonHeatPump,
-  naiveController,
-  comparisonForecastAware,
+  createDefaultBaselinePolicy(naiveController),
+  createDefaultSmartPolicy(comparisonForecastAware),
   { locationLabel: simCfg.locationLabel ?? forecastService.getLocationName() ?? 'Tallinn, Estonia' },
 );
 
@@ -281,10 +293,13 @@ setInterval(() => {
 
   void (async () => {
     const forecast = await forecastService.getForecast(24);
-    const decision = decisionEngine.evaluate(
-      snapshot.rooms,
-      snapshot.heatPumpState,
-      forecast,
+    const decision = controlDecisionToDecisionFrame(
+      liveControlPolicy.evaluate({
+        now: snapshot.simTime,
+        rooms: snapshot.rooms,
+        pump: snapshot.heatPumpState,
+        weatherForecast: forecast,
+      }),
       snapshot.simTime,
     );
 

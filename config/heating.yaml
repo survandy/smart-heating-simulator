@@ -33,6 +33,8 @@ simulation:
   # 1 real-second = 1 sim-minute (60× speed)
   clockSpeedMultiplier: 60
   forecastRefreshMinutes: 30
+  # Optional ISO start for the simulation clock (omit = deterministic package default, not wall clock)
+  # initialSimTimeIso: "2024-06-01T06:00:00.000Z"
   # Tallinn coordinates — used for SimulatedProvider seasonal model
   latitude: 59.437
   longitude: 24.754

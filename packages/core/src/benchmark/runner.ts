@@ -29,7 +29,8 @@ export function findMonorepoRoot(startDir: string): string {
   }
 }
 
-async function withSilentConsole<T>(fn: () => Promise<T>): Promise<T> {
+/** Suppresses console noise during batch benchmark runs (CLI / reports). */
+export async function withSilentConsole<T>(fn: () => Promise<T>): Promise<T> {
   const log = console.log;
   const warn = console.warn;
   console.log = () => {};
@@ -93,7 +94,7 @@ export async function runAllBenchmarks(options: RunAllBenchmarksOptions = {}): P
   const indexScenarios: BenchmarkRunIndex['scenarios'] = [];
 
   for (const scenario of scenarios) {
-    const engine = createBenchmarkComparisonEngine(scenario.configOverrides);
+    const engine = createBenchmarkComparisonEngine(scenario.configOverrides, scenario.dhw);
     const result = await runBenchmarkScenario(scenario, engine);
     const fileName = `${scenario.id}.json`;
     const artifactPath = join(outDir, fileName);

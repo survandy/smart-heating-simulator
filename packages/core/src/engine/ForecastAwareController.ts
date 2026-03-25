@@ -1,6 +1,14 @@
 import type { PricePoint } from '@hc/forecast';
 import { nordPoolProvider } from '@hc/forecast';
-import type { HeatPumpState, HeatingCommand, Room, RoomId, WeatherPoint } from '@hc/shared';
+import type {
+  HeatPumpState,
+  HeatingCommand,
+  Room,
+  RoomId,
+  ThermalBatteryControlMeta,
+  WeatherPoint,
+} from '@hc/shared';
+import { estimateThermalBattery } from '../thermal/thermalBattery.js';
 import { HeatPumpModel } from './HeatPumpModel.js';
 import { ThermalModel } from './ThermalModel.js';
 
@@ -28,6 +36,16 @@ export type HeatingConfig = {
 const UNDERFLOOR_UA_PER_M2 = 5.0; // W/m²K typical underfloor
 const MIN_FLOW_CLAMP_C = 25;
 const MAX_FLOW_CLAMP_C = 42;
+
+/** Require coast-to-min ≥ next cheap offset + buffer before widening expensive-hour start band. */
+const DEFER_COAST_SAFETY_BUFFER_MIN = 30;
+/** Cheap-hour early START only if sufficiently above min comfort. */
+const PREHEAT_MIN_SAFE_MARGIN_C = 1.25;
+/** Cheap-hour early START only if enough passive headroom remains. */
+const PREHEAT_MIN_HEADROOM_C = 0.75;
+/** Solar low-flow coast only when storage level and margin are adequate. */
+const SOLAR_COAST_MIN_STORAGE_LEVEL = 0.32;
+const SOLAR_COAST_MIN_SAFE_MARGIN_C = 1.0;
 
 type ForecastStrategy = 'WARMING' | 'STABLE_COLD' | 'PRE_HEAT' | 'SOLAR_COAST';
 
@@ -147,6 +165,28 @@ export class ForecastAwareController {
     );
   }
 
+  private buildThermalMeta(
+    battery: ReturnType<typeof estimateThermalBattery>,
+    minutesToCheap: number | null,
+    flags: Pick<
+      ThermalBatteryControlMeta,
+      | 'priceDeferWideningApplied'
+      | 'priceCheapAggressionApplied'
+      | 'solarCoastFlowSuppressed'
+      | 'thermalCoastDeferBlocked'
+    >,
+  ): ThermalBatteryControlMeta {
+    return {
+      minutesToNextCheapWindow: minutesToCheap,
+      estimatedCoastMinutes: battery.estimatedCoastMinutes,
+      timeToLowerComfortBoundMinutes: battery.timeToLowerComfortBoundMinutes,
+      thermalHeadroomC: battery.thermalHeadroomC,
+      safePreheatMarginC: battery.safePreheatMarginC,
+      thermalStorageLevelNormalized: battery.thermalStorageLevelNormalized,
+      ...flags,
+    };
+  }
+
   evaluate(
     rooms: Room[],
     pump: HeatPumpState,
@@ -168,9 +208,33 @@ export class ForecastAwareController {
       targetTempC: nightSetback[r.id] ?? r.targetTempC,
     }));
 
+    const battery = estimateThermalBattery({
+      rooms: effectiveRooms,
+      outdoorTempC: outdoorTemp,
+    });
+
+    const currentPrice =
+      prices !== undefined && prices.length > 0 ? nordPoolProvider.getPriceAt(prices, now) : null;
+    const minutesToCheap =
+      prices !== undefined && prices.length > 0
+        ? nordPoolProvider.minutesUntilNextCheapHour(prices, now)
+        : null;
+
+    let solarCoastFlowSuppressed = false;
+    let flowStrategy: ForecastStrategy = forecastStrategy;
+    if (forecastStrategy === 'SOLAR_COAST') {
+      const lowBuffer =
+        battery.thermalStorageLevelNormalized < SOLAR_COAST_MIN_STORAGE_LEVEL ||
+        battery.safePreheatMarginC < SOLAR_COAST_MIN_SAFE_MARGIN_C;
+      if (lowBuffer) {
+        solarCoastFlowSuppressed = true;
+        flowStrategy = 'STABLE_COLD';
+      }
+    }
+
     let targetFlowTemp: number;
 
-    switch (forecastStrategy) {
+    switch (flowStrategy) {
       case 'WARMING':
         targetFlowTemp = this.calcOptimalFlowTemp(outdoorTemp, 21, effectiveRooms);
         targetFlowTemp = Math.max(MIN_FLOW_CLAMP_C, targetFlowTemp - 2);
@@ -195,9 +259,6 @@ export class ForecastAwareController {
     const commandStrategy = this.resolveCommandStrategy(forecastStrategy, now, nightSetback);
     let priceMeta: Pick<HeatingCommand, 'currentPriceEurKwh' | 'isPriceCheap' | 'isPriceExpensive'> | undefined;
 
-    const currentPrice =
-      prices !== undefined && prices.length > 0 ? nordPoolProvider.getPriceAt(prices, now) : null;
-
     if (currentPrice) {
       priceMeta = {
         currentPriceEurKwh: currentPrice.priceEurKwh,
@@ -205,6 +266,48 @@ export class ForecastAwareController {
         isPriceExpensive: currentPrice.isExpensive,
       };
     }
+
+    let priceDeferWideningApplied = false;
+    let thermalCoastDeferBlocked = false;
+    if (currentPrice?.isExpensive) {
+      if (minutesToCheap === null) {
+        thermalCoastDeferBlocked = true;
+      } else {
+        const coastOk =
+          battery.timeToLowerComfortBoundMinutes >= minutesToCheap + DEFER_COAST_SAFETY_BUFFER_MIN;
+        if (coastOk) {
+          priceDeferWideningApplied = true;
+        } else {
+          thermalCoastDeferBlocked = true;
+        }
+      }
+    }
+
+    let priceCheapAggressionApplied = false;
+    if (currentPrice?.isCheap) {
+      if (
+        battery.safePreheatMarginC >= PREHEAT_MIN_SAFE_MARGIN_C &&
+        battery.thermalHeadroomC >= PREHEAT_MIN_HEADROOM_C
+      ) {
+        priceCheapAggressionApplied = true;
+      }
+    }
+
+    /** Price shifts START threshold only; STOP always at target+1.5°C (baseline v2.0). */
+    const stopBand = 1.5;
+    let startBand = 1.0;
+    if (currentPrice?.isCheap) {
+      startBand = priceCheapAggressionApplied ? 0.5 : 1.0;
+    } else if (currentPrice?.isExpensive) {
+      startBand = priceDeferWideningApplied ? 2.0 : 1.0;
+    }
+
+    const thermalMeta = this.buildThermalMeta(battery, minutesToCheap, {
+      priceDeferWideningApplied,
+      priceCheapAggressionApplied,
+      solarCoastFlowSuppressed,
+      thermalCoastDeferBlocked,
+    });
 
     const sourceTemp = this.heatPumpModel.getSourceTemp(month);
     const estimatedCOP = this.heatPumpModel.calcCOP(sourceTemp, targetFlowTemp);
@@ -216,17 +319,9 @@ export class ForecastAwareController {
       forecastHorizonH: 24,
       estimatedCOP,
       estimatedSavingVsNaive: ((estimatedCOP - 3.0) / 3.0) * 100,
+      thermalBatteryControlMeta: thermalMeta,
       ...priceMeta,
     });
-
-    /** Price shifts START threshold only; STOP always at target+1.5°C (baseline v2.0). */
-    const stopBand = 1.5;
-    let startBand = 1.0;
-    if (currentPrice?.isCheap) {
-      startBand = 0.5;
-    } else if (currentPrice?.isExpensive) {
-      startBand = 2.0;
-    }
 
     // Compressor protection (same as NaiveController — before hysteresis).
     if (pump.running && pump.lastStartedAt !== null) {
@@ -267,12 +362,34 @@ export class ForecastAwareController {
         : 'HOLD';
 
     const stratLine = this.buildExplanation(commandStrategy, targetFlowTemp, estimatedCOP, outdoorTemp);
+    const gatingNotes: string[] = [];
+    if (priceDeferWideningApplied) {
+      gatingNotes.push(
+        `defer OK (coast ${battery.timeToLowerComfortBoundMinutes.toFixed(0)}min ≥ cheap+${DEFER_COAST_SAFETY_BUFFER_MIN}min)`,
+      );
+    }
+    if (thermalCoastDeferBlocked && currentPrice?.isExpensive) {
+      gatingNotes.push(
+        `defer blocked (coast ${battery.timeToLowerComfortBoundMinutes.toFixed(0)}min vs cheap in ${minutesToCheap ?? 'n/a'}min)`,
+      );
+    }
+    if (currentPrice?.isCheap && priceCheapAggressionApplied) {
+      gatingNotes.push('cheap early-START OK (margin/headroom)');
+    }
+    if (currentPrice?.isCheap && !priceCheapAggressionApplied) {
+      gatingNotes.push('cheap early-START blocked (margin/headroom)');
+    }
+    if (solarCoastFlowSuppressed) {
+      gatingNotes.push('solar coast flow → stable (low thermal buffer)');
+    }
+    const gatingSuffix = gatingNotes.length > 0 ? ` [${gatingNotes.join('; ')}]` : '';
+
     const explanation =
       action === 'START'
-        ? `Room(s) below target−${startBand}°C. ${stratLine}`
+        ? `Room(s) below target−${startBand}°C. ${stratLine}${gatingSuffix}`
         : action === 'STOP'
-          ? `All rooms above target+${stopBand}°C. ${stratLine}`
-          : stratLine;
+          ? `All rooms above target+${stopBand}°C. ${stratLine}${gatingSuffix}`
+          : `${stratLine}${gatingSuffix}`;
 
     return {
       ...base(),

@@ -110,7 +110,7 @@ export function buildEvaluationMetrics(
   const avgCOP = policy === 'naive' ? report.avgNaiveCOP : report.avgSmartCOP;
   const avgFlowTempC = policy === 'naive' ? report.avgNaiveFlowTemp : report.avgSmartFlowTemp;
 
-  return {
+  const base = {
     schemaVersion: BENCHMARK_SCHEMA_VERSION,
     scenarioId: scenario.id,
     policyLabel: policy,
@@ -129,6 +129,22 @@ export function buildEvaluationMetrics(
     cheapHourConsumptionKWh: round6(cheapKWh),
     avgPaidPriceEurKWh: round6(track.avgPriceEurKwh),
   };
+
+  if (scenario.dhw) {
+    return {
+      ...base,
+      dhwComfortViolationMinutes: round6(track.dhwComfortViolationMinutes ?? 0),
+      dhwHeatingRuntimeMinutes: round6(track.dhwHeatingRuntimeMinutes ?? 0),
+      dhwEnergyConsumedKWh: round6(track.dhwEnergyConsumedKWh ?? 0),
+      dhwHeatingExpensiveHourKWh: round6(track.dhwHeatingExpensiveHourKWh ?? 0),
+      dhwTempEndC: round6(track.dhwTempEndC ?? 0),
+      dhwTotalCostEur: round6(track.dhwTotalCostEur ?? 0),
+      dhwDeferredDueToCheapWindowCount: Math.round(track.dhwDeferredDueToCheapWindowCount ?? 0),
+      dhwForcedDueToLowReserveCount: Math.round(track.dhwForcedDueToLowReserveCount ?? 0),
+    };
+  }
+
+  return base;
 }
 
 function round6(n: number): number {

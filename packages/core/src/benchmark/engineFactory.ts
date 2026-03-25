@@ -1,9 +1,16 @@
 import type { Room } from '@hc/shared';
+import {
+  createDefaultBaselinePolicy,
+  createDefaultMpcPolicy,
+  createDefaultSmartPolicy,
+} from '../control/defaultPolicies.js';
 import { ComparisonEngine } from '../engine/ComparisonEngine.js';
 import { ForecastAwareController, type HeatingConfig } from '../engine/ForecastAwareController.js';
 import { HeatPumpModel, type HeatPumpConfig } from '../engine/HeatPumpModel.js';
 import { NaiveController } from '../engine/NaiveController.js';
 import { ThermalModel } from '../engine/ThermalModel.js';
+import type { MpcPlannerConfig } from '../control/mpc/mpcPlanner.js';
+import type { DhwScenarioAttachment } from '../dhw/types.js';
 
 /** Default smart-controller settings aligned with ComparisonEngine integration tests. */
 const DEFAULT_HEATING_CONFIG: HeatingConfig = {
@@ -94,10 +101,20 @@ function mergeHeatingConfig(over?: Partial<HeatingConfig>): HeatingConfig {
   };
 }
 
+/** Faster MPC profile for benchmark runs (library default is still 12h horizon, 4-step prefix, 30min steps). */
+export const BENCHMARK_MPC_PLANNER_OVERRIDES: Partial<MpcPlannerConfig> = {
+  horizonHours: 6,
+  stepMinutes: 30,
+  prefixSteps: 3,
+};
+
 /**
  * Builds the same comparison stack as integration tests, with optional heating overrides per scenario.
  */
-export function createBenchmarkComparisonEngine(configOverrides?: Partial<HeatingConfig>): ComparisonEngine {
+export function createBenchmarkComparisonEngine(
+  configOverrides?: Partial<HeatingConfig>,
+  dhw?: DhwScenarioAttachment,
+): ComparisonEngine {
   const heatPumpModel = new HeatPumpModel(BENCHMARK_HEAT_PUMP_CONFIG);
   const thermalModel = new ThermalModel(heatPumpModel);
   const naiveController = new NaiveController();
@@ -106,9 +123,33 @@ export function createBenchmarkComparisonEngine(configOverrides?: Partial<Heatin
     thermalModel,
     mergeHeatingConfig(configOverrides),
   );
-  return new ComparisonEngine(thermalModel, heatPumpModel, naiveController, forecastAware, {
-    locationLabel: 'Benchmark / UTC',
-  });
+  return new ComparisonEngine(
+    thermalModel,
+    heatPumpModel,
+    createDefaultBaselinePolicy(naiveController),
+    createDefaultSmartPolicy(forecastAware),
+    { locationLabel: 'Benchmark / UTC', dhw },
+  );
+}
+
+/**
+ * Same stack as {@link createBenchmarkComparisonEngine} but the smart track runs {@link createDefaultMpcPolicy}.
+ * `configOverrides` is accepted for API symmetry with the heuristic factory (MPC v1 does not apply night setback yet).
+ */
+export function createBenchmarkMpcComparisonEngine(
+  _configOverrides?: Partial<HeatingConfig>,
+  dhw?: DhwScenarioAttachment,
+): ComparisonEngine {
+  const heatPumpModel = new HeatPumpModel(BENCHMARK_HEAT_PUMP_CONFIG);
+  const thermalModel = new ThermalModel(heatPumpModel);
+  const naiveController = new NaiveController();
+  return new ComparisonEngine(
+    thermalModel,
+    heatPumpModel,
+    createDefaultBaselinePolicy(naiveController),
+    createDefaultMpcPolicy({ thermalModel, heatPumpModel }, BENCHMARK_MPC_PLANNER_OVERRIDES),
+    { locationLabel: 'Benchmark MPC smart / UTC', dhw },
+  );
 }
 
 export function cloneRooms(rooms: Room[]): Room[] {

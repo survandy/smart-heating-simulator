@@ -11,6 +11,8 @@
     "benchmark": "tsx src/benchmark/cli.ts",
     "benchmark:accept": "tsx src/benchmark/cli-accept.ts",
     "compare:golden": "tsx src/benchmark/cli-compare.ts",
+    "benchmark:mpc": "tsx src/benchmark/cli-mpc-benchmark.ts",
+    "benchmark:dhw": "tsx src/benchmark/cli-dhw-benchmark.ts",
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {

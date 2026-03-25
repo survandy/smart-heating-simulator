@@ -205,8 +205,9 @@ describe('ThermalModel', () => {
     // Expected leadTime > 0 and <= 120.
     const outdoorTempC = -8;
     const month = 0; // January — 2024-01-15
-    const now = new Date('2024-01-15T05:00:00Z');
-    const targetTime = new Date(now.getTime() + 2 * 3600 * 1000);
+    const targetTime = new Date('2024-01-15T07:00:00Z');
+    /** Close to target so a forward sim to targetTime does not already satisfy comfort (binary search still needed). */
+    const referenceTime = new Date(targetTime.getTime() - 15 * 60 * 1000);
 
     const { outputKW } = testHeatPump.getCurrentState(outdoorTempC, month, true);
 
@@ -224,7 +225,7 @@ describe('ThermalModel', () => {
     );
 
     const forecast = makeWeatherFlat(
-      new Date(now.getTime() - 30 * 60 * 1000),
+      new Date(referenceTime.getTime() - 30 * 60 * 1000),
       4,
       outdoorTempC,
       0,
@@ -234,6 +235,7 @@ describe('ThermalModel', () => {
       rooms,
       pumpOutputKW: outputKW,
       forecast,
+      referenceTime,
       targetTime,
       direction: 'heat_up',
     });

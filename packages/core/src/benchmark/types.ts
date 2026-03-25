@@ -1,6 +1,7 @@
 import type { PricePoint } from '@hc/forecast';
 import type { Room, WeatherPoint } from '@hc/shared';
 import type { HeatingConfig } from '../engine/ForecastAwareController.js';
+import type { DhwScenarioAttachment } from '../dhw/types.js';
 
 /** Schema version written into JSON artifacts for golden / regression tooling. */
 export const BENCHMARK_SCHEMA_VERSION = '1.0.0' as const;
@@ -19,6 +20,8 @@ export type BenchmarkScenario = {
   priceForecast: PricePoint[];
   /** Merged into default benchmark {@link HeatingConfig} for ForecastAwareController only. */
   configOverrides?: Partial<HeatingConfig>;
+  /** Optional domestic hot water layer (parallel naive vs price-aware DHW on each track). */
+  dhw?: DhwScenarioAttachment;
   tags?: string[];
   notes?: string;
 };
@@ -50,6 +53,16 @@ export type BenchmarkEvaluationMetrics = {
   /** Share of electrical kWh while hourly price was in cheap quartile (time-weighted). */
   cheapHourConsumptionKWh: number;
   avgPaidPriceEurKWh: number;
+  /** Set when scenario includes {@link BenchmarkScenario.dhw}. */
+  dhwComfortViolationMinutes?: number;
+  dhwHeatingRuntimeMinutes?: number;
+  dhwEnergyConsumedKWh?: number;
+  dhwHeatingExpensiveHourKWh?: number;
+  dhwTempEndC?: number;
+  /** DHW electricity cost only (€), same basis as {@link ComparisonSimTrackResult.dhwTotalCostEur}. */
+  dhwTotalCostEur?: number;
+  dhwDeferredDueToCheapWindowCount?: number;
+  dhwForcedDueToLowReserveCount?: number;
 };
 
 /** One scenario result file: both policies + minimal scenario metadata. */
