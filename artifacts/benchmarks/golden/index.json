@@ -1,0 +1,91 @@
+{
+  "generatedAtIso": "2026-03-24T18:37:33.542Z",
+  "scenarios": [
+    {
+      "artifact": "artifacts/benchmarks/current/cold_stable_week.json",
+      "description": "January week: ~−14°C mean, low solar, stable cold",
+      "id": "cold_stable_week",
+      "naive": {
+        "avgPaidPriceEurKWh": 0.11965,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 97.190083,
+        "totalCostEur": 11.62876
+      },
+      "smart": {
+        "avgPaidPriceEurKWh": 0.09772,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 86.600985,
+        "totalCostEur": 8.46266
+      }
+    },
+    {
+      "artifact": "artifacts/benchmarks/current/mild_week.json",
+      "description": "Late autumn week: +2…+10°C, midday solar ~200 W/m²",
+      "id": "mild_week",
+      "naive": {
+        "avgPaidPriceEurKWh": 0.102717,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 32.202532,
+        "totalCostEur": 3.307747
+      },
+      "smart": {
+        "avgPaidPriceEurKWh": 0.084794,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 28.918919,
+        "totalCostEur": 2.452162
+      }
+    },
+    {
+      "artifact": "artifacts/benchmarks/current/solar_shoulder_week.json",
+      "description": "March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²",
+      "id": "solar_shoulder_week",
+      "naive": {
+        "avgPaidPriceEurKWh": 0.033103,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 19.173554,
+        "totalCostEur": 0.634711
+      },
+      "smart": {
+        "avgPaidPriceEurKWh": 0.050143,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 16.551724,
+        "totalCostEur": 0.829951
+      }
+    },
+    {
+      "artifact": "artifacts/benchmarks/current/volatile_price_day.json",
+      "description": "24h mild weather; Nord-Pool-like morning/evening price spikes",
+      "id": "volatile_price_day",
+      "naive": {
+        "avgPaidPriceEurKWh": 0.0552,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 8.264463,
+        "totalCostEur": 0.456198
+      },
+      "smart": {
+        "avgPaidPriceEurKWh": 0.053143,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 8.275862,
+        "totalCostEur": 0.439803
+      }
+    },
+    {
+      "artifact": "artifacts/benchmarks/current/flat_price_day.json",
+      "description": "24h constant €/kWh (no quartile spread); mild weather",
+      "id": "flat_price_day",
+      "naive": {
+        "avgPaidPriceEurKWh": 0.095,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 9.917355,
+        "totalCostEur": 0.942149
+      },
+      "smart": {
+        "avgPaidPriceEurKWh": 0.095,
+        "comfortViolationMinutes": 0,
+        "energyConsumedKWh": 8.866995,
+        "totalCostEur": 0.842365
+      }
+    }
+  ],
+  "schemaVersion": "1.0.0"
+}

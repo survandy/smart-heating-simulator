@@ -1,0 +1,52 @@
+{
+  "description": "24h mild weather; Nord-Pool-like morning/evening price spikes",
+  "dtMinutes": 15,
+  "horizonHours": 24,
+  "metrics": {
+    "naive": {
+      "avgCOP": 3.63,
+      "avgFlowTempC": 40,
+      "avgPaidPriceEurKWh": 0.0552,
+      "cheapHourConsumptionKWh": 5.289256,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 3,
+      "degreeHoursBelowTarget": 7.722073,
+      "energyConsumedKWh": 8.264463,
+      "energyProducedKWh": 30,
+      "expensiveHourConsumptionKWh": 0,
+      "maxOvershootC": 3.501817,
+      "maxUndershootC": 1.022516,
+      "policyLabel": "naive",
+      "runtimeMinutes": 375,
+      "scenarioId": "volatile_price_day",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.456198
+    },
+    "smart": {
+      "avgCOP": 4.06,
+      "avgFlowTempC": 28,
+      "avgPaidPriceEurKWh": 0.053143,
+      "cheapHourConsumptionKWh": 5.615764,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 3,
+      "degreeHoursBelowTarget": 5.903547,
+      "energyConsumedKWh": 8.275862,
+      "energyProducedKWh": 33.6,
+      "expensiveHourConsumptionKWh": 0,
+      "maxOvershootC": 3.501817,
+      "maxUndershootC": 1.004377,
+      "policyLabel": "smart",
+      "runtimeMinutes": 420,
+      "scenarioId": "volatile_price_day",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.439803
+    }
+  },
+  "scenarioId": "volatile_price_day",
+  "schemaVersion": "1.0.0",
+  "startTimeIso": "2026-01-13T00:00:00.000Z",
+  "tags": [
+    "day",
+    "volatile-prices"
+  ]
+}

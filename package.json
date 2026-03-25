@@ -15,7 +15,10 @@
     "coverage": "vitest run --coverage",
     "typecheck": "turbo run build --cache=local:r,remote:r",
     "clean": "turbo run clean && rm -rf node_modules",
-    "dev": "turbo run dev --parallel"
+    "dev": "turbo run dev --parallel",
+    "benchmark": "pnpm --filter @hc/core benchmark",
+    "benchmark:accept": "pnpm --filter @hc/core benchmark:accept",
+    "compare:golden": "pnpm --filter @hc/core compare:golden"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.0",

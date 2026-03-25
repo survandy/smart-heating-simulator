@@ -1,0 +1,53 @@
+{
+  "description": "March week: outdoor ramp 2→12°C, solar 10–16h up to 380 W/m²",
+  "dtMinutes": 15,
+  "horizonHours": 168,
+  "metrics": {
+    "naive": {
+      "avgCOP": 3.63,
+      "avgFlowTempC": 40,
+      "avgPaidPriceEurKWh": 0.033103,
+      "cheapHourConsumptionKWh": 19.173554,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 6,
+      "degreeHoursBelowTarget": 21.735695,
+      "energyConsumedKWh": 19.173554,
+      "energyProducedKWh": 69.6,
+      "expensiveHourConsumptionKWh": 0,
+      "maxOvershootC": 4,
+      "maxUndershootC": 1.049268,
+      "policyLabel": "naive",
+      "runtimeMinutes": 870,
+      "scenarioId": "solar_shoulder_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.634711
+    },
+    "smart": {
+      "avgCOP": 4.06,
+      "avgFlowTempC": 26.25,
+      "avgPaidPriceEurKWh": 0.050143,
+      "cheapHourConsumptionKWh": 14.778325,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 7,
+      "degreeHoursBelowTarget": 10.925496,
+      "energyConsumedKWh": 16.551724,
+      "energyProducedKWh": 67.2,
+      "expensiveHourConsumptionKWh": 1.773399,
+      "maxOvershootC": 4,
+      "maxUndershootC": 0.941354,
+      "policyLabel": "smart",
+      "runtimeMinutes": 840,
+      "scenarioId": "solar_shoulder_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.829951
+    }
+  },
+  "scenarioId": "solar_shoulder_week",
+  "schemaVersion": "1.0.0",
+  "startTimeIso": "2026-03-15T00:00:00.000Z",
+  "tags": [
+    "spring",
+    "week",
+    "solar"
+  ]
+}

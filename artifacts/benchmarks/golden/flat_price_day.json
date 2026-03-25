@@ -1,0 +1,52 @@
+{
+  "description": "24h constant €/kWh (no quartile spread); mild weather",
+  "dtMinutes": 15,
+  "horizonHours": 24,
+  "metrics": {
+    "naive": {
+      "avgCOP": 3.63,
+      "avgFlowTempC": 40,
+      "avgPaidPriceEurKWh": 0.095,
+      "cheapHourConsumptionKWh": 0,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 3,
+      "degreeHoursBelowTarget": 7.697657,
+      "energyConsumedKWh": 9.917355,
+      "energyProducedKWh": 36,
+      "expensiveHourConsumptionKWh": 0,
+      "maxOvershootC": 2.93312,
+      "maxUndershootC": 1.044896,
+      "policyLabel": "naive",
+      "runtimeMinutes": 450,
+      "scenarioId": "flat_price_day",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.942149
+    },
+    "smart": {
+      "avgCOP": 4.06,
+      "avgFlowTempC": 28,
+      "avgPaidPriceEurKWh": 0.095,
+      "cheapHourConsumptionKWh": 0,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 3,
+      "degreeHoursBelowTarget": 7.697657,
+      "energyConsumedKWh": 8.866995,
+      "energyProducedKWh": 36,
+      "expensiveHourConsumptionKWh": 0,
+      "maxOvershootC": 2.93312,
+      "maxUndershootC": 1.044896,
+      "policyLabel": "smart",
+      "runtimeMinutes": 450,
+      "scenarioId": "flat_price_day",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 0.842365
+    }
+  },
+  "scenarioId": "flat_price_day",
+  "schemaVersion": "1.0.0",
+  "startTimeIso": "2026-01-14T00:00:00.000Z",
+  "tags": [
+    "day",
+    "flat-prices"
+  ]
+}

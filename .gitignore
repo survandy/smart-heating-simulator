@@ -35,3 +35,10 @@ Thumbs.db
 
 #Test coverage
 coverage/
+
+# benchmark artifacts
+artifacts/benchmarks/current/**
+artifacts/benchmarks/diff/**
+
+!artifacts/benchmarks/current/.gitkeep
+!artifacts/benchmarks/diff/.gitkeep

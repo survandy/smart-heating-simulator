@@ -1,0 +1,53 @@
+{
+  "description": "January week: ~−14°C mean, low solar, stable cold",
+  "dtMinutes": 15,
+  "horizonHours": 168,
+  "metrics": {
+    "naive": {
+      "avgCOP": 3.63,
+      "avgFlowTempC": 40,
+      "avgPaidPriceEurKWh": 0.11965,
+      "cheapHourConsumptionKWh": 29.421488,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 22,
+      "degreeHoursBelowTarget": 40.193905,
+      "energyConsumedKWh": 97.190083,
+      "energyProducedKWh": 352.8,
+      "expensiveHourConsumptionKWh": 33.38843,
+      "maxOvershootC": 4,
+      "maxUndershootC": 1.131103,
+      "policyLabel": "naive",
+      "runtimeMinutes": 4410,
+      "scenarioId": "cold_stable_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 11.62876
+    },
+    "smart": {
+      "avgCOP": 4.06,
+      "avgFlowTempC": 32.180887,
+      "avgPaidPriceEurKWh": 0.09772,
+      "cheapHourConsumptionKWh": 23.940887,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 21,
+      "degreeHoursBelowTarget": 68.552481,
+      "energyConsumedKWh": 86.600985,
+      "energyProducedKWh": 351.6,
+      "expensiveHourConsumptionKWh": 17.73399,
+      "maxOvershootC": 4,
+      "maxUndershootC": 2.097065,
+      "policyLabel": "smart",
+      "runtimeMinutes": 4395,
+      "scenarioId": "cold_stable_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 8.46266
+    }
+  },
+  "scenarioId": "cold_stable_week",
+  "schemaVersion": "1.0.0",
+  "startTimeIso": "2026-01-05T00:00:00.000Z",
+  "tags": [
+    "winter",
+    "week",
+    "estonia-like"
+  ]
+}

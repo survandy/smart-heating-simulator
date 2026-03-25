@@ -1,0 +1,53 @@
+{
+  "description": "Late autumn week: +2…+10°C, midday solar ~200 W/m²",
+  "dtMinutes": 15,
+  "horizonHours": 168,
+  "metrics": {
+    "naive": {
+      "avgCOP": 3.95,
+      "avgFlowTempC": 40,
+      "avgPaidPriceEurKWh": 0.102717,
+      "cheapHourConsumptionKWh": 17.924051,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 12,
+      "degreeHoursBelowTarget": 37.958083,
+      "energyConsumedKWh": 32.202532,
+      "energyProducedKWh": 127.2,
+      "expensiveHourConsumptionKWh": 12.759494,
+      "maxOvershootC": 4,
+      "maxUndershootC": 1.076046,
+      "policyLabel": "naive",
+      "runtimeMinutes": 1590,
+      "scenarioId": "mild_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 3.307747
+    },
+    "smart": {
+      "avgCOP": 4.44,
+      "avgFlowTempC": 26.149533,
+      "avgPaidPriceEurKWh": 0.084794,
+      "cheapHourConsumptionKWh": 19.72973,
+      "comfortViolationMinutes": 0,
+      "cycleCount": 13,
+      "degreeHoursBelowTarget": 18.502524,
+      "energyConsumedKWh": 28.918919,
+      "energyProducedKWh": 128.4,
+      "expensiveHourConsumptionKWh": 9.189189,
+      "maxOvershootC": 4,
+      "maxUndershootC": 2.030144,
+      "policyLabel": "smart",
+      "runtimeMinutes": 1605,
+      "scenarioId": "mild_week",
+      "schemaVersion": "1.0.0",
+      "totalCostEur": 2.452162
+    }
+  },
+  "scenarioId": "mild_week",
+  "schemaVersion": "1.0.0",
+  "startTimeIso": "2025-11-10T00:00:00.000Z",
+  "tags": [
+    "shoulder",
+    "week",
+    "mild"
+  ]
+}

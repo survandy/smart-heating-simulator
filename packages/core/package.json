@@ -8,10 +8,17 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "benchmark": "tsx src/benchmark/cli.ts",
+    "benchmark:accept": "tsx src/benchmark/cli-accept.ts",
+    "compare:golden": "tsx src/benchmark/cli-compare.ts",
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
     "@hc/forecast": "workspace:*",
     "@hc/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.0.0"
   }
 }
